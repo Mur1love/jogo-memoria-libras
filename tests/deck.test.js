@@ -53,3 +53,45 @@ test('DVC_DECK.buildLevel gera 6 pares (12 cartas) para o Nível 1 com faces com
     }
   }
 });
+
+test('DVC_DECK.buildLevel filtra conceitos pelo tema ativo', () => {
+  const { DVC_CONCEITOS, DVC_RNG, DVC_DECK } = loadModules();
+  const deck = DVC_DECK.buildLevel(1, DVC_CONCEITOS, DVC_RNG.create('tema-escola'), 'escola');
+
+  assert.strictEqual(deck.length, 12);
+  assert.deepStrictEqual(
+    [...new Set(deck.map(card => card.conceitoId))].sort(),
+    ['cadeira', 'caneta', 'livro', 'mesa', 'mochila', 'quadro']
+  );
+  assert.ok(deck.every(card => card.conceito.tema === 'escola'));
+});
+
+test('DVC_DECK.buildLevel usa todos os conceitos disponíveis a partir do mínimo de quatro', () => {
+  const { DVC_CONCEITOS, DVC_RNG, DVC_DECK } = loadModules();
+  const schoolConcepts = DVC_CONCEITOS
+    .slice(0, 5)
+    .map(conceito => Object.assign({}, conceito, { tema: 'escola' }));
+
+  for (const availableCount of [4, 5]) {
+    const deck = DVC_DECK.buildLevel(
+      1,
+      schoolConcepts.slice(0, availableCount),
+      DVC_RNG.create(`conceitos-${availableCount}`),
+      'escola'
+    );
+    assert.strictEqual(deck.length, availableCount * 2);
+    assert.strictEqual(new Set(deck.map(card => card.conceitoId)).size, availableCount);
+  }
+});
+
+test('DVC_DECK.buildLevel não cria tabuleiro com menos de quatro conceitos do tema', () => {
+  const { DVC_CONCEITOS, DVC_RNG, DVC_DECK } = loadModules();
+  const schoolConcepts = DVC_CONCEITOS
+    .slice(0, 3)
+    .map(conceito => Object.assign({}, conceito, { tema: 'escola' }));
+
+  assert.strictEqual(
+    DVC_DECK.buildLevel(1, schoolConcepts, DVC_RNG.create('menos-de-quatro'), 'escola').length,
+    0
+  );
+});

@@ -63,7 +63,15 @@ Os vídeos dos sinais devem ser inseridos na pasta `assets/videos/` no formato `
 | **BUG** | `assets/videos/bug.mp4` |
 
 ### 🛡️ Fallback Automático (Resiliência)
-Se algum vídeo ainda não tiver sido colocado na pasta, o jogo **não quebra**: a carta exibe automaticamente um placeholder animado com ícone de mãos e o selo visual *"Vídeo pendente"*, permitindo testar e demonstrar todas as mecânicas de jogo mesmo antes da gravação dos vídeos.
+Se algum vídeo ainda não tiver sido colocado na pasta, o jogo **não quebra**: a carta exibe um placeholder com ícone de mãos, a palavra do conceito e o selo visual *"Vídeo pendente"*. O botão de replay só aparece quando há um vídeo carregável.
+
+## 🗂️ Temas e pacote piloto Escola
+
+Ao abrir o jogo, escolha **Computação** ou **Escola** antes de selecionar um nível. O tema escolhido fica salvo em `dvc.v1.settings`; é possível voltar aos temas ou níveis durante o jogo. O dicionário e as cartas mostram somente conceitos do tema ativo. Descobertas/domínio são globais, enquanto estrelas e tentativas ficam separadas por tema e nível.
+
+O pacote **Escola** tem seis conceitos (`CADEIRA`, `MESA`, `LIVRO`, `QUADRO`, `MOCHILA` e `CANETA`) e ilustrações SVG originais em `assets/img/`. Os vídeos ainda não foram incluídos: os caminhos em `assets/videos/` são destinos reservados e o placeholder é usado até a mídia existir.
+
+**Validação pendente:** fonte e licença de cada sinal precisam ser confirmadas e cada sinal precisa ser revisado por uma pessoa fluente em Libras. Esses campos estão marcados como `[VALIDAR]`/vazios em `js/data/conceitos.js`; nenhum sinal, vídeo ou atribuição foi inventado. Não publique vídeos sem essa confirmação e a licença correspondente.
 
 ---
 
@@ -71,7 +79,7 @@ Se algum vídeo ainda não tiver sido colocado na pasta, o jogo **não quebra**:
 
 1. O tabuleiro é gerado com 12 cartas (6 pares conceituais aleatórios).
 2. Cada par é composto por:
-   - **Carta de Sinal:** Vídeo em Libras (ou placeholder com replay) + palavra em português.
+   - **Carta de Sinal:** Vídeo em Libras ou placeholder com a palavra e o selo *"Vídeo pendente"*.
    - **Carta de Conceito:** Ilustração geométrica de alto contraste + palavra em português.
 3. Ao virar duas cartas:
    - **Match (Acerto):** As cartas ganham destaque de holofote verde (`--ok`), permanecem abertas e a pontuação é atualizada.

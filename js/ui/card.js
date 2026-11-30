@@ -12,12 +12,15 @@
     cardEl.dataset.tipo = cardData.tipoFace;
 
     function updateAriaLabel(flipped, matched) {
+      const faceDescription = cardData.tipoFace === 'definicao'
+        ? `, definição: ${cardData.conceito.definicao || cardData.conceito.palavra || ''}`
+        : `, tipo ${cardData.tipoFace}`;
       if (matched) {
-        cardEl.setAttribute('aria-label', `Carta combinada: ${cardData.conceito.palavra}, tipo ${cardData.tipoFace}`);
+        cardEl.setAttribute('aria-label', `Carta combinada: ${cardData.conceito.palavra}${faceDescription}`);
       } else if (flipped) {
-        cardEl.setAttribute('aria-label', `Carta aberta: ${cardData.conceito.palavra}, tipo ${cardData.tipoFace}`);
+        cardEl.setAttribute('aria-label', `Carta aberta: ${cardData.conceito.palavra}${faceDescription}`);
       } else {
-        cardEl.setAttribute('aria-label', `Carta virada`);
+        cardEl.setAttribute('aria-label', 'Carta virada');
       }
     }
     updateAriaLabel(false, false);
@@ -53,6 +56,11 @@
         palavra: cardData.conceito.palavra
       });
       bodyEl.appendChild(videoComponent.element);
+    } else if (cardData.tipoFace === 'definicao') {
+      const definitionEl = document.createElement('p');
+      definitionEl.className = 'card-definition';
+      definitionEl.textContent = cardData.conceito.definicao || cardData.conceito.palavra || '';
+      bodyEl.appendChild(definitionEl);
     } else {
       const img = document.createElement('img');
       img.className = 'card-media-img';
@@ -84,6 +92,7 @@
     cardEl.addEventListener('click', handleClick);
 
     cardEl.addEventListener('keydown', function(e) {
+      if (e.target !== cardEl) return;
       const isOpen = cardEl.classList.contains('is-flipped') || cardEl.classList.contains('is-matched');
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();

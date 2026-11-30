@@ -280,6 +280,19 @@
   object-fit: contain;
 }
 
+.card-definition {
+  max-height: 100%;
+  margin: 0;
+  padding: 12px;
+  overflow-y: auto;
+  color: var(--ink);
+  font-size: clamp(0.75rem, 1.6vw, 1rem);
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
 .card-word {
   margin-top: 6px;
   font-size: 0.95rem;
@@ -313,6 +326,10 @@
 }
 
 /* Botão de Replay na Carta (RF-13, RF-42) */
+.btn-card-replay[hidden] {
+  display: none;
+}
+
 .btn-card-replay {
   position: absolute;
   bottom: 6px;
@@ -362,6 +379,13 @@
   width: 48px;
   height: 48px;
   margin-bottom: 4px;
+}
+
+.video-placeholder-word {
+  margin-bottom: 4px;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.1;
 }
 
 .video-placeholder-badge {
@@ -453,4 +477,173 @@
   display: flex;
   gap: 12px;
   justify-content: center;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.selection-screen {
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: clamp(20px, 4vw, 40px);
+  background: var(--surface-alt);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--radius);
+}
+
+.selection-header {
+  margin-bottom: 20px;
+  text-align: center;
+}
+
+.selection-header h1 {
+  margin-bottom: 8px;
+  color: var(--accent);
+  font-size: clamp(1.6rem, 4vw, 2.3rem);
+}
+
+.selection-header p {
+  min-height: 1.5em;
+}
+
+.theme-options,
+.level-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 14px;
+}
+
+.theme-option,
+.level-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 44px;
+  min-height: 88px;
+  padding: 14px 18px;
+  color: var(--ink-inv);
+  text-align: left;
+  background: var(--bg);
+  border: 2px solid rgba(255, 255, 255, 0.24);
+  border-radius: var(--radius-sm);
+}
+
+.theme-option:hover,
+.level-option:hover {
+  border-color: var(--accent);
+}
+
+.theme-option.is-selected,
+.level-option.is-selected {
+  border: 3px solid var(--accent);
+  background: rgba(255, 200, 61, 0.1);
+}
+
+.theme-option:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.theme-icon {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  background-color: var(--theme-color, var(--accent));
+}
+
+.theme-shape.shape-circulo { border-radius: 50%; }
+.theme-shape.shape-losango { transform: rotate(45deg) scale(0.76); }
+.theme-shape.shape-triangulo { clip-path: polygon(50% 0%, 0% 100%, 100% 100%); }
+.theme-shape.shape-estrela { clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.theme-shape.shape-hexagono { clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%); }
+.theme-shape.shape-cruz { clip-path: polygon(35% 0%, 65% 0%, 65% 35%, 100% 35%, 100% 65%, 65% 65%, 65% 100%, 35% 100%, 35% 65%, 0% 65%, 0% 35%, 35% 35%); }
+
+.theme-name,
+.level-name {
+  font-weight: 800;
+}
+
+.theme-count,
+.level-attempt-history {
+  display: block;
+  margin-left: auto;
+  font-size: 0.85rem;
+  font-weight: 500;
+  text-align: right;
+}
+
+.level-option {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.level-stars {
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.dictionary-panel {
+  margin-top: 24px;
+  padding: 18px;
+  color: var(--ink);
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+}
+
+.dictionary-panel h2 {
+  margin-bottom: 12px;
+  font-size: 1.25rem;
+}
+
+.dictionary-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px 16px;
+  list-style: none;
+}
+
+.dictionary-list li {
+  padding: 8px 10px;
+  background: #F1F5F9;
+  border-radius: 6px;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.selection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.selection-actions .btn-action {
+  min-height: 44px;
+  padding: 10px 18px;
+}
+
+.modal-actions-stack {
+  flex-direction: column;
+}
+
+.modal-actions-stack .btn-action {
+  min-height: 44px;
+  padding: 10px 18px;
+}
+
+@media (max-width: 560px) {
+  .theme-option,
+  .level-option {
+    min-height: 76px;
+    padding: 12px;
+  }
+
+  .theme-count,
+  .level-attempt-history {
+    font-size: 0.75rem;
+  }
 }

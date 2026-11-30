@@ -1,20 +1,133 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 
-test('Arquivos CSS e JS de componentes contêm classes essenciais', () => {
-  const css = fs.readFileSync('css/components.css', 'utf8');
-  assert.ok(css.includes('.card'), 'Deve conter classe .card');
-  assert.ok(css.includes('.card-matched') || css.includes('.card.is-matched'), 'Deve conter estilo para carta combinada');
-  assert.ok(css.includes('.board-grid'), 'Deve conter classe .board-grid');
-  assert.ok(css.includes('.btn-card-replay'), 'Deve conter botão de replay');
-  assert.ok(css.includes('.video-placeholder'), 'Deve conter placeholder de vídeo');
+class FakeElement {
+  constructor(tagName) {
+    this.tagName = tagName;
+    this.children = [];
+    this.attributes = {};
+    this.listeners = {};
+    this.dataset = {};
+    this.className = '';
+    this.textContent = '';
+    this.style = { setProperty() {} };
+    this.classList = {
+      contains: name => this.className.split(/\s+/).includes(name),
+      add: name => { this.className = `${this.className} ${name}`.trim(); },
+      remove: name => {
+        this.className = this.className.split(/\s+/).filter(value => value !== name).join(' ');
+      }
+    };
+  }
 
-  const cardJs = fs.readFileSync('js/ui/card.js', 'utf8');
-  assert.ok(cardJs.includes('aria-label'), 'Deve configurar aria-label nas cartas');
-  assert.ok(cardJs.includes('card-shape-badge'), 'Deve renderizar identificador de forma');
+  setAttribute(name, value) { this.attributes[name] = String(value); }
+  addEventListener(name, callback) { this.listeners[name] = callback; }
+  appendChild(element) { this.children.push(element); return element; }
+  querySelector(selector) {
+    const className = selector.slice(1);
+    const visit = element => {
+      for (const child of element.children) {
+        if (child.className.split(/\s+/).includes(className)) return child;
+        const nested = visit(child);
+        if (nested) return nested;
+      }
+      return null;
+    };
+    return visit(this);
+  }
+}
 
-  const videoJs = fs.readFileSync('js/ui/video.js', 'utf8');
-  assert.ok(videoJs.includes('video-placeholder'), 'Deve tratar fallback no erro do vídeo');
-  assert.ok(videoJs.includes('replay'), 'Deve conter funcionalidade de replay');
+function loadCard(video = null) {
+  const window = {};
+  if (video) window.DVC_VIDEO = video;
+  const sandbox = {
+    window,
+    document: { createElement: tagName => new FakeElement(tagName) }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync('js/ui/card.js', 'utf8'), sandbox);
+  return sandbox.window.DVC_CARD;
+}
+
+test('face de definição apresenta a definição textual do conceito', () => {
+  const card = loadCard();
+  const definition = 'Assento usado para sentar na sala de aula.';
+  const component = card.create({
+    cardId: 'card_1_cadeira',
+    conceitoId: 'cadeira',
+    tipoFace: 'definicao',
+    conceito: {
+      id: 'cadeira',
+      palavra: 'CADEIRA',
+      definicao: definition,
+      imagem: 'assets/img/cadeira.svg',
+      cor: '#2563EB',
+      forma: 'quadrado'
+    },
+    exibirPalavra: false
+  }, () => {});
+
+  const definitionElement = component.element.querySelector('.card-definition');
+  assert.ok(definitionElement, 'a face deve conter um elemento de definição');
+  assert.strictEqual(definitionElement.textContent, definition);
+});
+
+test('face de definição inclui a pista no nome acessível quando aberta', () => {
+  const card = loadCard();
+  const definition = 'Assento usado para sentar na sala de aula.';
+  const component = card.create({
+    cardId: 'card_1_cadeira',
+    conceitoId: 'cadeira',
+    tipoFace: 'definicao',
+    conceito: { palavra: 'CADEIRA', definicao: definition, cor: '#2563EB', forma: 'quadrado' },
+    exibirPalavra: false
+  }, () => {});
+
+  component.flip(true);
+
+  assert.ok(component.element.attributes['aria-label'].includes(definition));
+});
+
+test('Enter e Espaço no botão replay não viram a carta', () => {
+  const replayButton = new FakeElement('button');
+  const videoWrapper = new FakeElement('div');
+  videoWrapper.appendChild(replayButton);
+  let replayCount = 0;
+  let cardActivationCount = 0;
+  replayButton.addEventListener('click', event => {
+    event.stopPropagation();
+    replayCount++;
+  });
+  const card = loadCard({
+    create: () => ({
+      element: videoWrapper,
+      setReplayAriaState() {},
+      play() {},
+      pause() {},
+      replay() {}
+    })
+  });
+  const component = card.create({
+    cardId: 'card_1_cadeira',
+    conceitoId: 'cadeira',
+    tipoFace: 'sinal',
+    conceito: { palavra: 'CADEIRA', video: 'assets/videos/cadeira.mp4', cor: '#2563EB', forma: 'quadrado' },
+    exibirPalavra: false
+  }, () => { cardActivationCount++; });
+
+  for (const key of ['Enter', ' ']) {
+    const event = {
+      key,
+      target: replayButton,
+      defaultPrevented: false,
+      preventDefault() { this.defaultPrevented = true; }
+    };
+    component.element.listeners.keydown(event);
+    if (!event.defaultPrevented) replayButton.listeners.click({ stopPropagation() {} });
+  }
+
+  assert.strictEqual(cardActivationCount, 0);
+  assert.strictEqual(replayCount, 2);
 });

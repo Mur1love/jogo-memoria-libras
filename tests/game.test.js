@@ -85,3 +85,26 @@ test('Store opera mesmo com localStorage quebrado/bloqueado', () => {
     assert.strictEqual(s.theme, 'alto');
   });
 });
+
+test('partida salva resultado por tema e nível e marca domínio a partir do nível 3', () => {
+  const { DVC_GAME, DVC_STORE } = loadGameModules();
+  const deck = [
+    { cardId: 'cadeira-sinal', conceitoId: 'cadeira', tipoFace: 'sinal' },
+    { cardId: 'cadeira-imagem', conceitoId: 'cadeira', tipoFace: 'imagem' }
+  ];
+  const finishLevel = level => {
+    const game = DVC_GAME.createSession({ deck, theme: 'escola', level });
+    game.flipCard('cadeira-sinal');
+    return game.flipCard('cadeira-imagem');
+  };
+
+  assert.strictEqual(finishLevel(1).status, 'finished');
+  assert.ok(Array.from(DVC_STORE.getProgress().discovered).includes('cadeira'));
+  assert.ok(!Array.from(DVC_STORE.getProgress().mastered).includes('cadeira'));
+  assert.strictEqual(finishLevel(3).status, 'finished');
+
+  const progress = DVC_STORE.getProgress();
+  assert.ok(Array.from(progress.mastered).includes('cadeira'));
+  assert.strictEqual(DVC_STORE.getLevelProgress('escola', 1).history.length, 1);
+  assert.strictEqual(DVC_STORE.getLevelProgress('escola', 3).history.length, 1);
+});
