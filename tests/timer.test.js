@@ -24,6 +24,7 @@ function createFakeClock() {
       return id;
     },
     clearTimeout(id) { pending.delete(id); },
+    now() { return now; },
     tick(ms) {
       const target = now + ms;
       for (;;) {
@@ -44,15 +45,18 @@ function createFakeClock() {
 function makeTimer() {
   const { DVC_TIMER } = loadModules();
   const clock = createFakeClock();
-  const log = { expired: 0, stopped: 0, started: [], milestones: [], ticks: [] };
+  const log = { expired: 0, stopped: 0, started: [], milestones: [], ticks: [], paused: [], resumed: [] };
   const timer = DVC_TIMER.createRoundTimer({
     setTimeout: clock.setTimeout,
     clearTimeout: clock.clearTimeout,
+    now: clock.now,
     onStart: s => log.started.push(s),
     onMilestone: m => log.milestones.push(m),
     onTick: t => log.ticks.push(t),
     onExpire: () => { log.expired++; },
-    onStop: () => { log.stopped++; }
+    onStop: () => { log.stopped++; },
+    onPause: s => log.paused.push(s),
+    onResume: s => log.resumed.push(s)
   });
   return { timer, clock, log };
 }
@@ -193,4 +197,49 @@ test('ticks param quando o timer é parado ou reiniciado', () => {
   timer.stop();
   clock.tick(20000);
   assert.deepEqual(log.ticks, [9, 8, 7]);
+});
+
+test('pausa congela o tempo e retoma de onde parou', () => {
+  const { timer, clock, log } = makeTimer();
+  timer.start(20);
+  clock.tick(5000);
+  timer.pause();
+  assert.deepEqual(log.paused, [15]);
+  assert.equal(timer.isPaused(), true);
+  clock.tick(60000);
+  assert.equal(log.expired, 0);
+  timer.resume();
+  assert.deepEqual(log.resumed, [15]);
+  clock.tick(14999);
+  assert.equal(log.expired, 0);
+  clock.tick(1);
+  assert.equal(log.expired, 1);
+});
+
+test('ticks e marcos continuam corretos depois de retomar', () => {
+  const { timer, clock, log } = makeTimer();
+  timer.start(10);
+  clock.tick(2500); // ticks 9 e 8 já ocorreram
+  timer.pause();
+  clock.tick(10000);
+  timer.resume(); // faltam 7,5 s
+  clock.tick(10000);
+  assert.deepEqual(log.ticks, [9, 8, 7, 6, 5, 4, 3, 2, 1]);
+  assert.deepEqual(log.milestones, [10, 5].filter(m => m < 10));
+  assert.equal(log.expired, 1);
+});
+
+test('parar durante a pausa cancela tudo; pausar/retomar sem timer ativo não faz nada', () => {
+  const { timer, clock, log } = makeTimer();
+  timer.pause();
+  timer.resume();
+  assert.deepEqual(log.paused, []);
+  timer.start(15);
+  timer.pause();
+  timer.stop();
+  timer.resume();
+  clock.tick(60000);
+  assert.equal(log.expired, 0);
+  assert.equal(log.stopped, 1);
+  assert.deepEqual(log.resumed, []);
 });

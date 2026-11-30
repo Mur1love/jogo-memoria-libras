@@ -90,6 +90,12 @@ function loadMain(options = {}) {
   let themeOptions;
   let hudOptions;
   let victoryModalCount = 0;
+  let cards = options.cards || [];
+  let status = 'idle';
+  let flipCalls = 0;
+  const modalOpens = [];
+  const closedModals = [];
+  const savedSettings = [];
   const deck = Array.from({ length: 8 }, (_, index) => ({
     cardId: `card-${index}`,
     conceitoId: `concept-${Math.floor(index / 2)}`,
@@ -101,8 +107,8 @@ function loadMain(options = {}) {
     innerWidth: 1200,
     location: { search: options.search || '' },
     DVC_STORE: {
-      getSettings: () => ({ revealDelay: 2500, conceptTheme: 'computacao', timeLimit: options.timeLimit }),
-      saveSettings: settings => settings,
+      getSettings: () => ({ revealDelay: 2500, conceptTheme: 'computacao', timeLimit: options.timeLimit, playbackRate: options.playbackRate }),
+      saveSettings: settings => { savedSettings.push(settings); return settings; },
       getProgress: () => ({ discovered: [], mastered: [] }),
       getLevelProgress: () => ({ bestStars: 0, history: [] })
     },
@@ -114,11 +120,25 @@ function loadMain(options = {}) {
       buildLevel: () => deck
     },
     DVC_TIMER: timerWindow.window.DVC_TIMER,
+    DVC_VIDEO_MODAL: {
+      open: (container, modalOptions) => {
+        const modal = {
+          options: modalOptions,
+          close: closeOptions => {
+            closedModals.push({ silent: !!(closeOptions && closeOptions.silent) });
+            if (!(closeOptions && closeOptions.silent)) modalOptions.onClose();
+          }
+        };
+        modalOpens.push(modal);
+        return modal;
+      }
+    },
     DVC_GAME: {
       createSession: () => ({
-        getState: () => ({ status: 'idle', attempts: 0, matchedPairs: 0, totalPairs: 4 }),
+        getState: () => ({ status, attempts: 0, matchedPairs: 0, totalPairs: 4, cards }),
         expirePending: () => { expireCalls.push(true); return [deck[0]]; },
         flipCard: () => {
+          flipCalls++;
           const status = flipResults.length > 1 ? flipResults.shift() : flipResults[0];
           return { status, card: deck[0], cards: deck.slice(0, 2), attempts: 4, stars: 3 };
         }
@@ -151,6 +171,8 @@ function loadMain(options = {}) {
           setFeedback() {},
           showTimer: seconds => hudCalls.push(['show', seconds]),
           setTimerLevel: seconds => hudCalls.push(['level', seconds]),
+          pauseTimer: () => hudCalls.push(['pause']),
+          resumeTimer: () => hudCalls.push(['resume']),
           hideTimer: () => hudCalls.push(['hide'])
         };
       },
@@ -187,6 +209,15 @@ function loadMain(options = {}) {
         timer.callback();
       }
     },
+    setCards(list) { cards = list; },
+    setStatus(value) { status = value; },
+    openEntry(index, extra = {}) { return { data: deck[index], isFlipped: true, isMatched: false, ...extra }; },
+    closeModal() { modalOpens[modalOpens.length - 1].close(); },
+    modalOpens,
+    closedModals,
+    savedSettings,
+    get flipCalls() { return flipCalls; },
+    get boardCards() { return document.getElementById('board').children; },
     clickCard(index = 0) {
       const board = document.getElementById('board');
       board.children[index].onCardClick(board.children[index].cardData);
@@ -268,4 +299,102 @@ test('Duelo: acerto, "quase" e fim de jogo escondem o anel e cancelam a expiraç
     assert.deepEqual(app.timerDelays.filter(d => d === 15000), [], second);
     assert.equal(app.expireCalls.length, 0, second);
   }
+});
+
+test('carta de sinal já virada abre o vídeo ampliado sem virar carta nem mexer na partida', () => {
+  const app = loadMain({ playbackRate: 0.5 });
+  app.beginGame();
+  app.setCards([app.openEntry(0)]); // deck[0] é carta de sinal
+
+  app.clickCard(0);
+
+  assert.equal(app.modalOpens.length, 1);
+  assert.equal(app.flipCalls, 0);
+  const modalOptions = app.modalOpens[0].options;
+  assert.equal(modalOptions.palavra, 'CONCEITO 0');
+  assert.equal(modalOptions.playbackRate, 0.5);
+  assert.equal(modalOptions.returnFocusTo, app.boardCards[0]);
+});
+
+test('carta de sinal par já combinada também abre o vídeo ampliado', () => {
+  const app = loadMain();
+  app.beginGame();
+  app.setCards([app.openEntry(0, { isFlipped: true, isMatched: true })]);
+  app.clickCard(0);
+  assert.equal(app.modalOpens.length, 1);
+});
+
+test('carta de sinal ainda virada para baixo apenas vira; carta de imagem virada não abre modal', () => {
+  const app = loadMain({ flipResults: ['flipped'] });
+  app.beginGame();
+
+  app.setCards([app.openEntry(0, { isFlipped: false })]);
+  app.clickCard(0);
+  assert.equal(app.modalOpens.length, 0);
+  assert.equal(app.flipCalls, 1);
+
+  app.setCards([app.openEntry(1)]); // deck[1] é carta de imagem
+  app.clickCard(1);
+  assert.equal(app.modalOpens.length, 0);
+  assert.equal(app.flipCalls, 2);
+});
+
+test('trocar a velocidade no modal fica salva nas configurações', () => {
+  const app = loadMain();
+  app.beginGame();
+  app.setCards([app.openEntry(0)]);
+  app.clickCard(0);
+
+  app.modalOpens[0].options.onRateChange(0.75);
+
+  assert.equal(app.savedSettings.at(-1).playbackRate, 0.75);
+});
+
+test('Duelo: cronômetro pausa com o modal aberto e retoma ao fechar', () => {
+  const app = loadMain({ search: '?modo=duelo', timeLimit: 20, flipResults: ['flipped'] });
+  app.beginGame();
+  app.clickCard(0); // inicia a contagem
+  assert.ok(app.timerDelays.includes(20000));
+
+  app.setCards([app.openEntry(0)]);
+  app.clickCard(0); // abre o modal
+  assert.deepEqual(app.hudCalls.at(-1), ['pause']);
+  assert.deepEqual(app.timerDelays, []); // nada agendado: o tempo está parado
+  assert.equal(app.expireCalls.length, 0);
+
+  app.closeModal();
+  assert.deepEqual(app.hudCalls.at(-1), ['resume']);
+  assert.ok(app.timerDelays.length > 0);
+  assert.equal(app.expireCalls.length, 0);
+});
+
+test('"Quase": o desvirar automático espera o modal fechar e depois recomeça', () => {
+  const app = loadMain({ flipResults: ['flipped', 'mismatch'] });
+  app.beginGame();
+  app.clickCard(0);
+  app.clickCard(1); // "quase": agenda desvirar em 2,5 s
+  assert.ok(app.timerDelays.includes(2500));
+
+  app.setStatus('checking');
+  app.setCards([app.openEntry(0)]);
+  app.clickCard(0); // abre o modal em vez de desvirar e virar de novo
+  assert.equal(app.modalOpens.length, 1);
+  assert.equal(app.flipCalls, 2);
+  assert.ok(!app.timerDelays.includes(2500));
+
+  app.closeModal();
+  assert.ok(app.timerDelays.includes(2500));
+});
+
+test('sair da partida com o modal aberto fecha o modal em silêncio', () => {
+  const app = loadMain({ search: '?modo=duelo', timeLimit: 20, flipResults: ['flipped'] });
+  app.beginGame();
+  app.clickCard(0);
+  app.setCards([app.openEntry(0)]);
+  app.clickCard(0);
+
+  app.leaveGame();
+
+  assert.deepEqual(app.closedModals, [{ silent: true }]);
+  assert.ok(!app.hudCalls.some(call => call[0] === 'resume'));
 });
