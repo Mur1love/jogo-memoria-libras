@@ -12,7 +12,8 @@
     contrast: 'padrao',
     theme: 'escuro',
     reducedMotion: false,
-    conceptTheme: 'computacao'
+    conceptTheme: 'computacao',
+    projectorMode: false
   };
 
   const DEFAULT_PROGRESS = {

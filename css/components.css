@@ -483,6 +483,75 @@
   display: none !important;
 }
 
+.participants {
+  display: grid;
+  gap: 12px;
+}
+
+.participant-row,
+.participant-score-row,
+.participant-result-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.participant-row {
+  flex-wrap: wrap;
+  padding: 12px;
+  background: var(--bg);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--radius-sm);
+}
+
+.participant-row label {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 150px;
+}
+
+.participant-marker {
+  display: inline-block;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  background-color: var(--marker-color, #2563eb);
+  box-shadow: 0 0 0 2px rgba(15, 18, 38, 0.35);
+}
+
+.participant-marker.shape-circulo { border-radius: 50%; }
+.participant-marker.shape-quadrado { border-radius: 3px; }
+.participant-marker.shape-triangulo { clip-path: polygon(50% 0%, 0% 100%, 100% 100%); border-radius: 0; }
+.participant-marker.marker-color-blue { --marker-color: #2563eb; }
+.participant-marker.marker-color-red { --marker-color: #dc2626; }
+.participant-marker.marker-color-green { --marker-color: #16a34a; }
+.participant-marker.marker-color-yellow { --marker-color: #ca8a04; }
+.participant-marker.marker-color-purple { --marker-color: #9333ea; }
+.participant-marker.marker-color-cyan { --marker-color: #0891b2; }
+
+.participant-scoreboard {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.participant-score-row {
+  padding: 8px 12px;
+  background: var(--surface-alt);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--radius-sm);
+}
+
+.participant-score-row.is-active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.participant-name { font-weight: 700; }
+.participant-score { margin-left: auto; font-weight: 800; }
+.participant-turn { color: var(--accent); font-weight: 800; }
+
 .selection-screen {
   width: 100%;
   max-width: 980px;
@@ -645,5 +714,61 @@
   .theme-count,
   .level-attempt-history {
     font-size: 0.75rem;
+  }
+}
+
+/* Modo projetor: apresentação ampliada sem alterar regras ou controles. */
+@media (min-width: 1200px) {
+  html[data-projector="true"] {
+    font-size: 20px;
+  }
+
+  html[data-projector="true"] .hud-mode-state,
+  html[data-projector="true"] .participant-scoreboard,
+  html[data-projector="true"] .hud-stat-value,
+  html[data-projector="true"] [data-action="confirm-signal"] {
+    font-size: 32px;
+  }
+
+  html[data-projector="true"] .card-definition,
+  html[data-projector="true"] .card-word {
+    font-size: 24px;
+  }
+
+  html[data-projector="true"] button,
+  html[data-projector="true"] [role="button"] {
+    min-width: 56px;
+    min-height: 56px;
+  }
+
+  html[data-projector="true"] input[data-participant-name],
+  html[data-projector="true"] select[data-participant-shape],
+  html[data-projector="true"] select[data-participant-color] {
+    min-height: 56px;
+    font-size: 24px;
+  }
+
+  html[data-projector="true"] input[data-signal],
+  html[data-projector="true"] input[data-projector-mode] {
+    width: 56px;
+    height: 56px;
+  }
+
+  html[data-projector="true"] .board-container,
+  html[data-projector="true"] .board-grid,
+  html[data-projector="true"] .hud-mode-state,
+  html[data-projector="true"] [data-action="confirm-signal"] {
+    display: flex;
+  }
+
+  html[data-projector="true"] .board-grid {
+    display: grid;
+  }
+
+  html[data-projector="true"] .theme-icon {
+    flex-basis: 56px;
+    width: 56px;
+    height: 56px;
+    background-color: var(--theme-color, var(--accent));
   }
 }

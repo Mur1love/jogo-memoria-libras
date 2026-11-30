@@ -23,6 +23,7 @@ class FakeElement {
   }
 
   get innerHTML() { return this._innerHTML || ''; }
+  setAttribute(name, value) { this[name] = String(value); }
   addEventListener(name, callback) { this.listeners[name] = callback; }
   appendChild(element) { this.children.push(element); return element; }
   focus() {}
@@ -81,9 +82,15 @@ function loadMain() {
   const document = new FakeDocument();
   const timers = new Map();
   let nextTimerId = 0;
+  let modeOptions;
   let themeOptions;
+  let levelOptions;
   let hudOptions;
   let victoryModalCount = 0;
+  const deckBuildCalls = [];
+  const gameSessionOptions = [];
+  const levelProgressCalls = [];
+  const storedSettings = { revealDelay: 2500, conceptTheme: 'computacao' };
   const deck = Array.from({ length: 8 }, (_, index) => ({
     cardId: `card-${index}`,
     conceitoId: `concept-${Math.floor(index / 2)}`,
@@ -94,23 +101,35 @@ function loadMain() {
   const window = {
     innerWidth: 1200,
     DVC_STORE: {
-      getSettings: () => ({ revealDelay: 2500, conceptTheme: 'computacao' }),
-      saveSettings: settings => settings,
+      getSettings: () => ({ ...storedSettings }),
+      saveSettings: settings => Object.assign(storedSettings, settings),
       getProgress: () => ({ discovered: [], mastered: [] }),
-      getLevelProgress: () => ({ bestStars: 0, history: [] })
+      getLevelProgress: (theme, level) => {
+        levelProgressCalls.push([theme, level]);
+        return { bestStars: 0, history: [] };
+      }
     },
-    DVC_TEMAS: [{ id: 'computacao', nome: 'Computação' }],
-    DVC_CONCEITOS: [{ id: 'concept', tema: 'computacao' }],
+    DVC_TEMAS: [
+      { id: 'computacao', nome: 'Computação' },
+      { id: 'escola', nome: 'Escola' }
+    ],
+    DVC_CONCEITOS: [
+      ...Array.from({ length: 4 }, (_, index) => ({ id: `computer-${index}`, tema: 'computacao' })),
+      ...Array.from({ length: 4 }, (_, index) => ({ id: `school-${index}`, tema: 'escola' }))
+    ],
     DVC_RNG: { create: () => ({ shuffle: items => items.slice() }) },
     DVC_DECK: {
-      CONFIG_NIVEIS: { 1: { nome: 'Conhecer' } },
-      buildLevel: () => deck
+      CONFIG_NIVEIS: { 1: { nome: 'Conhecer' }, 3: { nome: 'Produzir' } },
+      buildLevel: (...args) => { deckBuildCalls.push(args); return deck; }
     },
     DVC_GAME: {
-      createSession: () => ({
-        getState: () => ({ status: 'idle' }),
-        flipCard: () => ({ status: 'finished', cards: deck.slice(0, 2), attempts: 4, stars: 3 })
-      })
+      createSession: options => {
+        gameSessionOptions.push(options);
+        return {
+          getState: () => ({ status: 'idle' }),
+          flipCard: () => ({ status: 'finished', cards: deck.slice(0, 2), attempts: 4, stars: 3 })
+        };
+      }
     },
     DVC_CARD: {
       create: (cardData, onCardClick) => {
@@ -130,11 +149,14 @@ function loadMain() {
     },
     DVC_SCREENS: {
       getConceptsByTheme: (concepts, theme) => concepts.filter(concept => concept.tema === theme),
+      showModeSelection: (container, options) => { modeOptions = options; },
+      showModeSetup: () => {},
+      showSettings: () => {},
       showThemeSelection: (container, options) => { themeOptions = options; },
-      showLevelSelection: (container, options) => { themeOptions = null; options.onStart(1); },
+      showLevelSelection: (container, options) => { levelOptions = options; },
       createHUD: (container, options) => {
         hudOptions = options;
-        return { updateStats() {}, setFeedback() {} };
+        return { updateStats() {}, setFeedback() {}, setHintDisabled() {} };
       },
       showVictoryModal: () => { victoryModalCount++; }
     }
@@ -155,8 +177,13 @@ function loadMain() {
   document.listeners.DOMContentLoaded();
 
   return {
-    beginGame() {
-      themeOptions.onContinue('computacao');
+    beginGame(theme = 'computacao', level = 1) {
+      modeOptions.onSelectMode('treino');
+      themeOptions.onSelect(theme);
+      themeOptions.onContinue(theme);
+      levelOptions.getLevelProgress(level);
+      levelOptions.onSelect(level);
+      levelOptions.onStart(level);
     },
     finishGame() {
       const board = document.getElementById('board');
@@ -169,7 +196,10 @@ function loadMain() {
         timer.callback();
       }
     },
-    get victoryModalCount() { return victoryModalCount; }
+    get victoryModalCount() { return victoryModalCount; },
+    get deckBuildCalls() { return deckBuildCalls; },
+    get gameSessionOptions() { return gameSessionOptions; },
+    get levelProgressCalls() { return levelProgressCalls; }
   };
 }
 
@@ -182,4 +212,16 @@ test('não mostra vitória antiga depois que a pessoa navega para outro tema', (
   app.runPendingTimers();
 
   assert.strictEqual(app.victoryModalCount, 0);
+});
+
+test('Treino mantém tema e nível selecionados no deck, na sessão e no progresso do nível', () => {
+  const app = loadMain();
+
+  app.beginGame('escola', 3);
+
+  assert.equal(app.deckBuildCalls.at(-1)[0], 3);
+  assert.equal(app.deckBuildCalls.at(-1)[3], 'escola');
+  assert.equal(app.gameSessionOptions.at(-1).theme, 'escola');
+  assert.equal(app.gameSessionOptions.at(-1).level, 3);
+  assert.ok(app.levelProgressCalls.some(([theme, level]) => theme === 'escola' && level === 3));
 });

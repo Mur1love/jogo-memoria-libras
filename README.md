@@ -101,6 +101,18 @@ O pacote **Escola** tem seis conceitos (`CADEIRA`, `MESA`, `LIVRO`, `QUADRO`, `M
 
 ---
 
+## 🎯 Modos de Jogo e Projetor
+
+Ao abrir o jogo, escolha um dos três fluxos:
+
+- **Treino:** partida individual para praticar, sem placar competitivo e com dicas ilimitadas.
+- **Duelo:** configure dois jogadores com nomes editáveis; um acerto mantém a vez e um par que não combina passa a vez ao outro jogador.
+- **Equipes:** configure de 2 a 6 equipes, com nome, forma e cor; acertos mantêm a vez e erros seguem a ordem circular das equipes.
+
+Nos modos competitivos, **Dica** pode ser usada no máximo três vezes por partida. Em **Equipes**, a confirmação de sinalização é exigida por padrão: a equipe deve pressionar **Confirmar sinal** antes de cada virada; a regra pode ser desligada na configuração do modo.
+
+O **Modo projetor** fica disponível em Configurações e na configuração de Equipes. Ele persiste localmente, aplica-se sem recarregar a página e amplia a apresentação para uso a distância, mantendo visíveis o tabuleiro, o turno, o placar, a sinalização ativa, os controles e a navegação por teclado. A identidade de cada participante combina forma geométrica e cor, sem depender apenas de cor.
+
 ## 🧪 Testes Automatizados
 
 O projeto utiliza o executor nativo do Node.js (`node --test`), sem dependências:

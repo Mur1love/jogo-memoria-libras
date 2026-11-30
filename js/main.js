@@ -1,35 +1,15 @@
 /**
  * DVC — Ponto de Entrada Principal da Aplicação
- * Orquestra seleção de tema/nível, partidas, persistência e navegação acessível.
+ * Orquestra modos, seleção de tema/nível, partidas, persistência e navegação acessível.
  */
 document.addEventListener('DOMContentLoaded', function() {
   const appContainer = document.getElementById('app');
   if (!appContainer) return;
 
   const store = window.DVC_STORE;
-  let settings = store ? store.getSettings() : { revealDelay: 2500, conceptTheme: 'computacao' };
-
-  if (settings.contrast === 'alto') {
-    document.documentElement.setAttribute('data-contrast', 'alto');
-  }
-  if (settings.theme === 'claro') {
-    document.documentElement.setAttribute('data-theme', 'claro');
-  }
-
-  appContainer.innerHTML = `
-    <div id="screen-container"></div>
-    <div id="hud-container" hidden></div>
-    <main class="board-container" hidden>
-      <div id="board" class="board-grid" role="region" aria-label="Tabuleiro do Jogo da Memória"></div>
-    </main>
-    <div id="modal-root"></div>
-  `;
-
-  const screenContainer = document.getElementById('screen-container');
-  const hudContainer = document.getElementById('hud-container');
-  const boardContainer = appContainer.querySelector('.board-container');
-  const boardEl = document.getElementById('board');
-  const modalRoot = document.getElementById('modal-root');
+  let settings = store
+    ? store.getSettings()
+    : { revealDelay: 2500, conceptTheme: 'computacao', projectorMode: false };
   const themes = window.DVC_TEMAS || [];
   const availableThemes = themes.filter(theme =>
     window.DVC_SCREENS.getConceptsByTheme(window.DVC_CONCEITOS, theme.id).length >= 4
@@ -39,26 +19,56 @@ document.addEventListener('DOMContentLoaded', function() {
     ? settings.conceptTheme
     : (availableThemes[0] ? availableThemes[0].id : 'computacao');
   let currentLevel = 1;
+  let currentMode = null;
+  let competitiveConfig = null;
   if (store && settings.conceptTheme !== currentTheme) {
     settings = store.saveSettings({ conceptTheme: currentTheme });
   }
 
   let activeGame = null;
+  let competitiveSession = null;
   let cardComponents = new Map();
   let mismatchTimeout = null;
   let victoryTimeout = null;
   let mismatchStartTime = 0;
   let hintTimeouts = new Set();
   let hud = null;
+  let hudContainer = null;
+  let boardEl = null;
+  let modalRoot = null;
 
-  function setView(view) {
-    screenContainer.hidden = view !== 'selection';
-    hudContainer.hidden = view !== 'game';
-    boardContainer.hidden = view !== 'game';
+  function applySettings() {
+    if (settings.contrast === 'alto') document.documentElement.setAttribute('data-contrast', 'alto');
+    if (settings.theme === 'claro') document.documentElement.setAttribute('data-theme', 'claro');
+    document.documentElement.setAttribute('data-projector', String(Boolean(settings.projectorMode)));
+  }
+
+  function saveProjectorMode(enabled) {
+    const projectorMode = Boolean(enabled);
+    settings = store && store.saveSettings
+      ? store.saveSettings({ projectorMode })
+      : Object.assign({}, settings, { projectorMode });
+    applySettings();
+  }
+
+  applySettings();
+
+  function renderGameShell() {
+    if (appContainer.classList) appContainer.classList.remove('selection-screen');
+    appContainer.innerHTML = `
+      <div id="hud-container"></div>
+      <main class="board-container">
+        <div id="board" class="board-grid" role="region" aria-label="Tabuleiro do Jogo da Memória"></div>
+      </main>
+      <div id="modal-root"></div>
+    `;
+    hudContainer = document.getElementById('hud-container');
+    boardEl = document.getElementById('board');
+    modalRoot = document.getElementById('modal-root');
   }
 
   function clearMismatchTimer() {
-    if (mismatchTimeout) {
+    if (mismatchTimeout !== null) {
       clearTimeout(mismatchTimeout);
       mismatchTimeout = null;
     }
@@ -81,17 +91,18 @@ document.addEventListener('DOMContentLoaded', function() {
     clearVictoryTimer();
     clearHintTimers();
     activeGame = null;
+    competitiveSession = null;
     cardComponents.clear();
-    boardEl.innerHTML = '';
-    hudContainer.innerHTML = '';
-    modalRoot.innerHTML = '';
+    if (boardEl) boardEl.innerHTML = '';
+    if (hudContainer) hudContainer.innerHTML = '';
+    if (modalRoot) modalRoot.innerHTML = '';
     hud = null;
   }
 
   function showThemeSelection() {
     clearGameView();
-    setView('selection');
-    window.DVC_SCREENS.showThemeSelection(screenContainer, {
+    if (appContainer.classList) appContainer.classList.remove('selection-screen');
+    window.DVC_SCREENS.showThemeSelection(appContainer, {
       themes,
       concepts: window.DVC_CONCEITOS,
       selectedTheme: currentTheme,
@@ -101,15 +112,25 @@ document.addEventListener('DOMContentLoaded', function() {
         currentTheme = themeId;
         if (store) settings = store.saveSettings({ conceptTheme: themeId });
       },
-      onContinue: showLevelSelection
+      onContinue: function(themeId) {
+        if (availableThemes.some(theme => theme.id === themeId) && currentTheme !== themeId) {
+          currentTheme = themeId;
+          if (store) settings = store.saveSettings({ conceptTheme: themeId });
+        }
+        showLevelSelection();
+      }
     });
   }
 
   function showLevelSelection() {
     clearGameView();
-    setView('selection');
+    if (appContainer.classList) appContainer.classList.remove('selection-screen');
     const theme = themes.find(item => item.id === currentTheme) || availableThemes[0];
-    window.DVC_SCREENS.showLevelSelection(screenContainer, {
+    if (!theme) {
+      showThemeSelection();
+      return;
+    }
+    window.DVC_SCREENS.showLevelSelection(appContainer, {
       theme,
       concepts: window.DVC_CONCEITOS,
       levelConfigs: window.DVC_DECK.CONFIG_NIVEIS,
@@ -129,8 +150,14 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   }
 
-  function handleDismissMismatch() {
+  function updateCompetitiveHud() {
+    if (!hud || !competitiveSession || !hud.updateModeState) return;
+    hud.updateModeState(competitiveSession.getState());
+  }
+
+  function handleDismissMismatch(isAutomatic) {
     if (!activeGame) return;
+    if (!isAutomatic && competitiveSession && !competitiveSession.canFlip()) return;
     clearMismatchTimer();
     const unrevealed = activeGame.dismissMismatch();
     if (unrevealed) {
@@ -145,17 +172,52 @@ document.addEventListener('DOMContentLoaded', function() {
     if (hud) hud.setFeedback('', '');
   }
 
+  function finishTrainingGame(completedGame, result) {
+    clearVictoryTimer();
+    const completedResult = { stars: result.stars, attempts: result.attempts };
+    victoryTimeout = setTimeout(function() {
+      victoryTimeout = null;
+      if (activeGame !== completedGame) return;
+      window.DVC_SCREENS.showVictoryModal(modalRoot, {
+        stars: completedResult.stars,
+        attempts: completedResult.attempts,
+        onPlayAgain: startNewGame,
+        onChangeLevel: showLevelSelection,
+        onChangeTheme: showThemeSelection
+      });
+    }, 700);
+  }
+
+  function finishCompetitiveGame(completedGame, completedSession) {
+    clearVictoryTimer();
+    const completedResult = completedSession.getResult();
+    const completedParticipants = completedSession.getState().participants;
+    victoryTimeout = setTimeout(function() {
+      victoryTimeout = null;
+      if (activeGame !== completedGame || competitiveSession !== completedSession) return;
+      window.DVC_SCREENS.showCompetitiveResultModal(modalRoot, {
+        result: completedResult,
+        participants: completedParticipants,
+        onPlayAgain: startNewGame,
+        onChooseMode: showModeSelection
+      });
+    }, 700);
+  }
+
   function onCardClick(cardData) {
     if (!activeGame) return;
+    if (competitiveSession && !competitiveSession.canFlip()) return;
 
     const stateBefore = activeGame.getState();
     if (stateBefore.status === 'checking') {
       if (Date.now() - mismatchStartTime < 400) return;
-      handleDismissMismatch();
+      handleDismissMismatch(false);
     }
 
     const result = activeGame.flipCard(cardData.cardId);
     if (result.status === 'ignored') return;
+
+    if (competitiveSession) competitiveSession.consumeSignal();
 
     const component = cardComponents.get(cardData.cardId);
     if (component) component.flip(true);
@@ -163,13 +225,25 @@ document.addEventListener('DOMContentLoaded', function() {
     const state = activeGame.getState();
     if (hud) hud.updateStats(state.attempts, state.matchedPairs, state.totalPairs);
 
-    if (result.status === 'match') {
+    if (result.status === 'match' || result.status === 'finished') {
       result.cards.forEach(card => {
         const matchedComponent = cardComponents.get(card.cardId);
         if (matchedComponent) matchedComponent.setMatched();
       });
+      if (competitiveSession) {
+        competitiveSession.resolvePair(true);
+        updateCompetitiveHud();
+      }
       if (hud) hud.setFeedback('Par encontrado!', 'ok', 1800);
+      if (result.status === 'finished') {
+        if (competitiveSession) finishCompetitiveGame(activeGame, competitiveSession);
+        else finishTrainingGame(activeGame, result);
+      }
     } else if (result.status === 'mismatch') {
+      if (competitiveSession) {
+        competitiveSession.resolvePair(false);
+        updateCompetitiveHud();
+      }
       mismatchStartTime = Date.now();
       result.cards.forEach(card => {
         const mismatchedComponent = cardComponents.get(card.cardId);
@@ -178,27 +252,12 @@ document.addEventListener('DOMContentLoaded', function() {
       if (hud) hud.setFeedback('Quase! Tente de novo.', 'soft', settings.revealDelay || 2500);
 
       clearMismatchTimer();
-      mismatchTimeout = setTimeout(handleDismissMismatch, settings.revealDelay || 2500);
-    } else if (result.status === 'finished') {
-      result.cards.forEach(card => {
-        const matchedComponent = cardComponents.get(card.cardId);
-        if (matchedComponent) matchedComponent.setMatched();
-      });
-      if (hud) hud.setFeedback('Parabéns! Todos os conceitos encontrados!', 'ok', 3000);
-
-      const completedGame = activeGame;
-      clearVictoryTimer();
-      victoryTimeout = setTimeout(function() {
-        victoryTimeout = null;
-        if (activeGame !== completedGame) return;
-        window.DVC_SCREENS.showVictoryModal(modalRoot, {
-          stars: result.stars,
-          attempts: result.attempts,
-          onPlayAgain: startNewGame,
-          onChangeLevel: showLevelSelection,
-          onChangeTheme: showThemeSelection
-        });
-      }, 700);
+      const mismatchedGame = activeGame;
+      mismatchTimeout = setTimeout(function() {
+        if (activeGame === mismatchedGame) handleDismissMismatch(true);
+      }, settings.revealDelay || 2500);
+    } else {
+      updateCompetitiveHud();
     }
   }
 
@@ -206,15 +265,22 @@ document.addEventListener('DOMContentLoaded', function() {
     if (!activeGame) return;
     const pair = activeGame.getHint();
     if (!pair) return;
+    if (competitiveSession && !competitiveSession.consumeHint()) return;
 
     pair.forEach(card => {
       const component = cardComponents.get(card.cardId);
       if (component) component.setHint(true);
     });
+    if (competitiveSession && hud) {
+      const state = competitiveSession.getState();
+      hud.setHintDisabled(state.hintsRemaining === 0);
+    }
     if (hud) hud.setFeedback('Observe as cartas iluminadas!', 'soft', 2000);
 
+    const hintedGame = activeGame;
     const timeout = setTimeout(function() {
       hintTimeouts.delete(timeout);
+      if (activeGame !== hintedGame) return;
       pair.forEach(card => {
         const component = cardComponents.get(card.cardId);
         if (component) component.setHint(false);
@@ -223,8 +289,25 @@ document.addEventListener('DOMContentLoaded', function() {
     hintTimeouts.add(timeout);
   }
 
+  function renderDeck(deck) {
+    deck.forEach(cardData => {
+      const component = window.DVC_CARD.create(cardData, onCardClick);
+      cardComponents.set(cardData.cardId, component);
+      boardEl.appendChild(component.element);
+    });
+    setupKeyboardGridNavigation();
+    const firstCard = boardEl.querySelector('.card');
+    if (firstCard) firstCard.focus();
+  }
+
   function startNewGame() {
     clearGameView();
+    const isCompetitive = currentMode === 'duelo' || currentMode === 'equipes';
+    if (isCompetitive && !competitiveConfig) {
+      showModeSelection();
+      return;
+    }
+
     const theme = themes.find(item => item.id === currentTheme);
     const seed = 'partida_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
     const rng = window.DVC_RNG.create(seed);
@@ -234,7 +317,14 @@ document.addEventListener('DOMContentLoaded', function() {
       return;
     }
 
-    setView('game');
+    renderGameShell();
+    if (isCompetitive) {
+      competitiveSession = window.DVC_MODES.createSession({
+        mode: competitiveConfig.mode,
+        participants: competitiveConfig.participants,
+        requireSignal: competitiveConfig.requireSignal
+      });
+    }
     activeGame = window.DVC_GAME.createSession({
       deck,
       theme: currentTheme,
@@ -243,7 +333,7 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     const levelConfig = window.DVC_DECK.CONFIG_NIVEIS[currentLevel];
-    hud = window.DVC_SCREENS.createHUD(hudContainer, {
+    const hudOptions = {
       totalPairs: Math.floor(deck.length / 2),
       themeName: theme ? theme.nome : currentTheme,
       level: currentLevel,
@@ -252,17 +342,61 @@ document.addEventListener('DOMContentLoaded', function() {
       onRestart: startNewGame,
       onChangeTheme: showThemeSelection,
       onChangeLevel: showLevelSelection
-    });
+    };
+    if (isCompetitive) {
+      hudOptions.mode = currentMode;
+      hudOptions.modeState = competitiveSession.getState();
+      hudOptions.onConfirmSignal = function() {
+        if (!competitiveSession) return;
+        competitiveSession.confirmSignal();
+        updateCompetitiveHud();
+      };
+    }
+    hud = window.DVC_SCREENS.createHUD(hudContainer, hudOptions);
+    renderDeck(deck);
+  }
 
-    deck.forEach(cardData => {
-      const component = window.DVC_CARD.create(cardData, onCardClick);
-      cardComponents.set(cardData.cardId, component);
-      boardEl.appendChild(component.element);
+  function startCompetitiveSetup(config) {
+    if (!config || (config.mode !== 'duelo' && config.mode !== 'equipes')) return;
+    currentMode = config.mode;
+    competitiveConfig = Object.assign({}, config, {
+      participants: (config.participants || []).map(participant => Object.assign({}, participant))
     });
+    if (config.projectorMode !== undefined && Boolean(settings.projectorMode) !== Boolean(config.projectorMode)) {
+      saveProjectorMode(config.projectorMode);
+    }
+    showThemeSelection();
+  }
 
-    setupKeyboardGridNavigation();
-    const firstCard = boardEl.querySelector('.card');
-    if (firstCard) firstCard.focus();
+  function showModeSelection() {
+    clearGameView();
+    currentMode = null;
+    competitiveConfig = null;
+    window.DVC_SCREENS.showModeSelection(appContainer, {
+      onSelectMode: function(mode) {
+        if (mode === 'treino') {
+          currentMode = 'treino';
+          competitiveConfig = null;
+          showThemeSelection();
+          return;
+        }
+        if (mode !== 'duelo' && mode !== 'equipes') return;
+        window.DVC_SCREENS.showModeSetup(appContainer, {
+          mode,
+          projectorMode: Boolean(settings.projectorMode),
+          onProjectorChange: saveProjectorMode,
+          onBack: showModeSelection,
+          onStart: startCompetitiveSetup
+        });
+      },
+      onOpenSettings: function() {
+        window.DVC_SCREENS.showSettings(appContainer, {
+          projectorMode: Boolean(settings.projectorMode),
+          onProjectorChange: saveProjectorMode,
+          onBack: showModeSelection
+        });
+      }
+    });
   }
 
   function setupKeyboardGridNavigation() {
@@ -293,5 +427,5 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   }
 
-  showThemeSelection();
+  showModeSelection();
 });
