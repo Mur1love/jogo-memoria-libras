@@ -96,3 +96,26 @@ test('erro no carregamento substitui vídeo por placeholder e remove o replay', 
   assert.strictEqual(component.element.children[0].children[1].textContent, 'LIVRO');
   assert.ok(!component.element.children.some(child => child.className === 'btn-card-replay'));
 });
+
+test('hasVideo, onFallback e setPlaybackRate para o vídeo ampliado', () => {
+  const video = loadVideo();
+
+  let fallbacks = 0;
+  const empty = video.create({ videoSrc: '', palavra: 'MESA', onFallback: () => { fallbacks++; } });
+  assert.strictEqual(empty.hasVideo(), false);
+  assert.strictEqual(fallbacks, 1);
+  assert.doesNotThrow(() => empty.setPlaybackRate(0.5));
+
+  fallbacks = 0;
+  const component = video.create({ videoSrc: 'assets/videos/mesa.mp4', palavra: 'MESA', onFallback: () => { fallbacks++; } });
+  assert.strictEqual(component.hasVideo(), true);
+  component.setPlaybackRate(0.75);
+  assert.strictEqual(component.videoElement.playbackRate, 0.75);
+  assert.strictEqual(component.videoElement.defaultPlaybackRate, 0.75);
+
+  component.videoElement.dispatch('error'); // tenta a extensão alternativa
+  assert.strictEqual(component.hasVideo(), true);
+  component.videoElement.dispatch('error'); // sem vídeo: placeholder
+  assert.strictEqual(component.hasVideo(), false);
+  assert.strictEqual(fallbacks, 1);
+});

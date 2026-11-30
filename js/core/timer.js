@@ -1,6 +1,7 @@
 /**
  * DVC_TIMER — "Tempo de combinar" (RF-22), opcional e só para modos competitivos.
  * Lógica pura: não toca em DOM, não emite som e nunca bloqueia cliques (RA-01, RA-13, RF-18).
+ * Pode ser pausado e retomado (ex.: enquanto o vídeo ampliado está aberto).
  */
 (function() {
   const TIME_LIMIT_OPTIONS = [0, 15, 20, 25, 30]; // 0 = desligado (padrão)
@@ -35,56 +36,91 @@
     const opts = options || {};
     const schedule = opts.setTimeout || (typeof setTimeout === 'function' ? setTimeout : null);
     const cancel = opts.clearTimeout || (typeof clearTimeout === 'function' ? clearTimeout : null);
+    const now = opts.now || Date.now;
     const onStart = opts.onStart || function() {};
-    const onMilestone = opts.onMilestone || function() {};
     const onTick = opts.onTick || function() {};
+    const onMilestone = opts.onMilestone || function() {};
     const onExpire = opts.onExpire || function() {};
     const onStop = opts.onStop || function() {};
+    const onPause = opts.onPause || function() {};
+    const onResume = opts.onResume || function() {};
 
     let handles = [];
     let running = false;
+    let paused = false;
+    let endAt = 0;
+    let remainingMs = 0;
 
     function clearHandles() {
       handles.forEach(handle => cancel(handle));
       handles = [];
     }
 
-    function start(seconds) {
-      clearHandles(); // iniciar de novo reinicia a contagem (terceira carta)
-      running = true;
-      onStart(seconds);
+    // Agenda expiração, ticks (1 por segundo restante) e marcos a partir do tempo que falta.
+    function arm(ms) {
+      clearHandles();
+      endAt = now() + ms;
 
       handles.push(schedule(function() {
         clearHandles();
         running = false;
+        paused = false;
         onExpire();
-      }, seconds * 1000));
+      }, ms));
 
-      // Contagem visível: um tick por segundo com os segundos restantes.
-      for (let elapsed = 1; elapsed < seconds; elapsed++) {
+      for (let m = Math.ceil(ms / 1000) - 1; m >= 1; m--) {
         handles.push(schedule(function() {
-          if (running) onTick(seconds - elapsed);
-        }, elapsed * 1000));
+          if (running && !paused) onTick(m);
+        }, ms - m * 1000));
       }
 
-      MILESTONES.filter(m => m < seconds).forEach(function(m) {
-        handles.push(schedule(function() {
-          if (running) onMilestone(m);
-        }, (seconds - m) * 1000));
+      MILESTONES.forEach(function(m) {
+        const delay = ms - m * 1000;
+        if (delay > 0) {
+          handles.push(schedule(function() {
+            if (running && !paused) onMilestone(m);
+          }, delay));
+        }
       });
+    }
+
+    function start(seconds) {
+      running = true;
+      paused = false;
+      onStart(seconds); // iniciar de novo reinicia a contagem (terceira carta)
+      arm(seconds * 1000);
     }
 
     function stop() {
       if (!running) return;
       clearHandles();
       running = false;
+      paused = false;
       onStop();
+    }
+
+    function pause() {
+      if (!running || paused) return;
+      remainingMs = Math.max(0, endAt - now());
+      clearHandles();
+      paused = true;
+      onPause(Math.ceil(remainingMs / 1000));
+    }
+
+    function resume() {
+      if (!running || !paused) return;
+      paused = false;
+      arm(remainingMs);
+      onResume(Math.ceil(remainingMs / 1000));
     }
 
     return {
       start,
       stop,
-      isRunning: function() { return running; }
+      pause,
+      resume,
+      isRunning: function() { return running; },
+      isPaused: function() { return paused; }
     };
   }
 

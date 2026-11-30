@@ -29,12 +29,16 @@ document.addEventListener('DOMContentLoaded', function() {
   let competitiveSession = null;
   let cardComponents = new Map();
   let mismatchTimeout = null;
+  let mismatchDeadline = null;
+  let mismatchRemainingMs = null;
   let victoryTimeout = null;
   let mismatchStartTime = 0;
   let hintTimeouts = new Set();
   let hud = null;
   let roundTimer = null;
   let roundSeconds = 0;
+  let videoModal = null;
+  let mismatchPausedByModal = false;
   const timerApi = window.DVC_TIMER;
   let hudContainer = null;
   let boardEl = null;
@@ -90,6 +94,8 @@ document.addEventListener('DOMContentLoaded', function() {
       onStart: seconds => hudCall('showTimer', seconds),
       onTick: remaining => hudCall('setTimerCount', remaining),
       onMilestone: remaining => hudCall('setTimerLevel', remaining),
+      onPause: () => hudCall('pauseTimer'),
+      onResume: remaining => hudCall('resumeTimer', remaining),
       onStop: () => hudCall('hideTimer'),
       onExpire: () => {
         if (activeGame !== game || roundTimer !== gameTimer) return;
@@ -113,11 +119,14 @@ document.addEventListener('DOMContentLoaded', function() {
     if (hud) hud.setFeedback('Quase! Tente de novo.', 'soft', settings.revealDelay || 2500);
   }
 
+
   function clearMismatchTimer() {
     if (mismatchTimeout !== null) {
       clearTimeout(mismatchTimeout);
       mismatchTimeout = null;
     }
+    mismatchDeadline = null;
+    mismatchRemainingMs = null;
   }
 
   function clearHintTimers() {
@@ -132,7 +141,18 @@ document.addEventListener('DOMContentLoaded', function() {
     }
   }
 
+  // Fecha o vídeo ampliado sem devolver o foco nem retomar nada (a partida está saindo de cena).
+  function closeVideoModalSilently() {
+    if (!videoModal) return;
+    const modal = videoModal;
+    videoModal = null;
+    mismatchPausedByModal = false;
+    mismatchRemainingMs = null;
+    modal.close({ silent: true });
+  }
+
   function clearGameView() {
+    closeVideoModalSilently();
     stopRoundTimer();
     roundTimer = null;
     roundSeconds = 0;
@@ -258,8 +278,61 @@ document.addEventListener('DOMContentLoaded', function() {
     }, 700);
   }
 
+  function isOpenSignCard(cardData) {
+    const state = activeGame.getState();
+    if (state.status === 'finished') return false;
+    const entry = (state.cards || []).find(item => item.data && item.data.cardId === cardData.cardId);
+    return !!entry && entry.data.tipoFace === 'sinal' && (entry.isFlipped || entry.isMatched);
+  }
+
+  // Ao fechar: o foco já voltou para a carta; retoma o cronômetro e o desvirar automático.
+  function handleVideoModalClosed() {
+    videoModal = null;
+    if (roundTimer) roundTimer.resume();
+    if (mismatchPausedByModal && activeGame && activeGame.getState().status === 'checking') {
+      const mismatchedGame = activeGame;
+      const delay = mismatchRemainingMs === null ? (settings.revealDelay || 2500) : mismatchRemainingMs;
+      mismatchDeadline = Date.now() + delay;
+      mismatchTimeout = setTimeout(function() {
+        if (activeGame === mismatchedGame) handleDismissMismatch(true);
+      }, delay);
+    }
+    mismatchRemainingMs = null;
+    mismatchPausedByModal = false;
+  }
+
+  // Carta de sinal já virada: abre o vídeo ampliado sem virar carta nem contar tentativa.
+  function openSignModal(cardData) {
+    if (!window.DVC_VIDEO_MODAL) return false;
+    if (videoModal) return true;
+
+    const component = cardComponents.get(cardData.cardId);
+    if (roundTimer) roundTimer.pause();
+    mismatchPausedByModal = mismatchTimeout !== null;
+    const remainingMismatchMs = mismatchPausedByModal && mismatchDeadline !== null
+      ? Math.max(0, mismatchDeadline - Date.now())
+      : null;
+    clearMismatchTimer();
+    mismatchRemainingMs = remainingMismatchMs;
+
+    videoModal = window.DVC_VIDEO_MODAL.open(modalRoot, {
+      videoSrc: cardData.conceito.video,
+      palavra: cardData.conceito.palavra,
+      playbackRate: settings.playbackRate,
+      projector: Boolean(settings.projectorMode),
+      returnFocusTo: component ? component.element : null,
+      onRateChange: function(rate) {
+        if (store) settings = store.saveSettings({ playbackRate: rate });
+        else settings = Object.assign({}, settings, { playbackRate: rate });
+      },
+      onClose: handleVideoModalClosed
+    });
+    return true;
+  }
+
   function onCardClick(cardData) {
     if (!activeGame) return;
+    if (isOpenSignCard(cardData) && openSignModal(cardData)) return;
     if (competitiveSession && !competitiveSession.canFlip()) return;
 
     const stateBefore = activeGame.getState();
@@ -312,9 +385,11 @@ document.addEventListener('DOMContentLoaded', function() {
 
       clearMismatchTimer();
       const mismatchedGame = activeGame;
+      const mismatchDelay = settings.revealDelay || 2500;
+      mismatchDeadline = Date.now() + mismatchDelay;
       mismatchTimeout = setTimeout(function() {
         if (activeGame === mismatchedGame) handleDismissMismatch(true);
-      }, settings.revealDelay || 2500);
+      }, mismatchDelay);
     } else {
       updateCompetitiveHud();
     }
