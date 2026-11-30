@@ -17,6 +17,8 @@
   function createSession(options) {
     const deck = options.deck || [];
     const onStateChange = options.onStateChange || function() {};
+    const theme = options.theme || 'computacao';
+    const level = Number(options.level) || 1;
     const totalPairs = Math.floor(deck.length / 2);
 
     const cardsMap = new Map();
@@ -83,12 +85,19 @@
           if (typeof window !== 'undefined' && window.DVC_STORE && window.DVC_STORE.markDiscovered) {
             window.DVC_STORE.markDiscovered(first.data.conceitoId);
           }
+          if (level >= 3 && typeof window !== 'undefined' && window.DVC_STORE && window.DVC_STORE.markMastered) {
+            window.DVC_STORE.markMastered(first.data.conceitoId);
+          }
 
           if (matchedPairs >= totalPairs) {
             status = 'finished';
             const stars = calculateStars(attempts, totalPairs);
-            if (typeof window !== 'undefined' && window.DVC_STORE && window.DVC_STORE.saveLevelStars) {
-              window.DVC_STORE.saveLevelStars(1, stars);
+            if (typeof window !== 'undefined' && window.DVC_STORE) {
+              if (window.DVC_STORE.recordLevelResult) {
+                window.DVC_STORE.recordLevelResult(theme, level, attempts, stars);
+              } else if (window.DVC_STORE.saveLevelStars) {
+                window.DVC_STORE.saveLevelStars(level, stars, theme);
+              }
             }
             notify();
             return {

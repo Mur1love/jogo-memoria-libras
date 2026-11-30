@@ -10,12 +10,18 @@
     5: { nome: 'Trio', pares: 5, faces: ['sinal', 'palavra', 'imagem'], palavras: [false, true, false] }
   };
 
-  function buildLevel(levelNumber, conceitos, rng) {
+  function buildLevel(levelNumber, conceptos, rng, tema) {
     const config = CONFIG_NIVEIS[levelNumber] || CONFIG_NIVEIS[1];
-    const totalPares = Math.min(config.pares, conceitos.length);
+    const conceitosDoTema = tema
+      ? conceptos.filter(conceito => conceito.tema === tema)
+      : conceptos.slice();
+
+    if (conceitosDoTema.length < 4) return [];
+
+    const totalPares = Math.min(config.pares, conceitosDoTema.length);
 
     // Embaralha lista de conceitos para selecionar os totalPares
-    const conceitosDisponiveis = rng ? rng.shuffle(conceitos) : conceitos.slice();
+    const conceitosDisponiveis = rng ? rng.shuffle(conceitosDoTema) : conceitosDoTema.slice();
     const selecionados = conceitosDisponiveis.slice(0, totalPares);
 
     const cards = [];

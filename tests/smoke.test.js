@@ -38,7 +38,13 @@ test('Todos os arquivos de conceitos e referências de imagens existem no projet
     'internet.svg',
     'rede.svg',
     'computador.svg',
-    'bug.svg'
+    'bug.svg',
+    'cadeira.svg',
+    'mesa.svg',
+    'livro.svg',
+    'quadro.svg',
+    'mochila.svg',
+    'caneta.svg'
   ];
 
   for (const img of requiredImages) {
