@@ -140,6 +140,18 @@
       return dismissed;
     }
 
+    // Tempo da rodada esgotado com uma carta virada: desvira, sem contar tentativa (RF-22).
+    function expirePending() {
+      if (status !== 'idle' || flippedCards.length !== 1) {
+        return null;
+      }
+      const entry = flippedCards[0];
+      entry.isFlipped = false;
+      flippedCards = [];
+      notify();
+      return [entry.data];
+    }
+
     function getHint() {
       if (status === 'checking' || status === 'finished') {
         return null;
@@ -162,6 +174,7 @@
     return {
       flipCard,
       dismissMismatch,
+      expirePending,
       getHint,
       getState
     };

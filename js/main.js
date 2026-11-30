@@ -33,6 +33,9 @@ document.addEventListener('DOMContentLoaded', function() {
   let mismatchStartTime = 0;
   let hintTimeouts = new Set();
   let hud = null;
+  let roundTimer = null;
+  let roundSeconds = 0;
+  const timerApi = window.DVC_TIMER;
   let hudContainer = null;
   let boardEl = null;
   let modalRoot = null;
@@ -67,6 +70,49 @@ document.addEventListener('DOMContentLoaded', function() {
     modalRoot = document.getElementById('modal-root');
   }
 
+  function hudCall(method, argument) {
+    if (hud && typeof hud[method] === 'function') hud[method](argument);
+  }
+
+  function stopRoundTimer() {
+    if (roundTimer) roundTimer.stop();
+  }
+
+  function createRoundTimerForGame(game) {
+    roundTimer = null;
+    roundSeconds = 0;
+    if (!timerApi || !timerApi.isTimerActive(settings.timeLimit, currentMode)) return;
+
+    roundSeconds = timerApi.normalizeTimeLimit(settings.timeLimit);
+    const gameTimer = timerApi.createRoundTimer({
+      setTimeout: (callback, delay) => setTimeout(callback, delay),
+      clearTimeout: handle => clearTimeout(handle),
+      onStart: seconds => hudCall('showTimer', seconds),
+      onTick: remaining => hudCall('setTimerCount', remaining),
+      onMilestone: remaining => hudCall('setTimerLevel', remaining),
+      onStop: () => hudCall('hideTimer'),
+      onExpire: () => {
+        if (activeGame !== game || roundTimer !== gameTimer) return;
+        hudCall('hideTimer');
+        handleRoundExpire(game);
+      }
+    });
+    roundTimer = gameTimer;
+  }
+
+  function handleRoundExpire(game) {
+    if (!game || activeGame !== game) return;
+    const unrevealed = typeof game.expirePending === 'function' ? game.expirePending() : null;
+    (unrevealed || []).forEach(card => {
+      const component = cardComponents.get(card.cardId);
+      if (component) {
+        component.setShake(false);
+        component.flip(false);
+      }
+    });
+    if (hud) hud.setFeedback('Quase! Tente de novo.', 'soft', settings.revealDelay || 2500);
+  }
+
   function clearMismatchTimer() {
     if (mismatchTimeout !== null) {
       clearTimeout(mismatchTimeout);
@@ -87,6 +133,9 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   function clearGameView() {
+    stopRoundTimer();
+    roundTimer = null;
+    roundSeconds = 0;
     clearMismatchTimer();
     clearVictoryTimer();
     clearHintTimers();
@@ -141,6 +190,11 @@ document.addEventListener('DOMContentLoaded', function() {
       },
       onSelect: function(level) {
         currentLevel = level;
+      },
+      timeLimit: settings.timeLimit,
+      onTimeLimitChange: function(seconds) {
+        if (store) settings = store.saveSettings({ timeLimit: seconds });
+        else settings = Object.assign({}, settings, { timeLimit: seconds });
       },
       onChangeTheme: showThemeSelection,
       onStart: function(level) {
@@ -216,6 +270,11 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const result = activeGame.flipCard(cardData.cardId);
     if (result.status === 'ignored') return;
+
+    if (roundTimer) {
+      if (result.status === 'flipped') roundTimer.start(roundSeconds);
+      else roundTimer.stop();
+    }
 
     if (competitiveSession) competitiveSession.consumeSignal();
 
@@ -353,6 +412,7 @@ document.addEventListener('DOMContentLoaded', function() {
       };
     }
     hud = window.DVC_SCREENS.createHUD(hudContainer, hudOptions);
+    createRoundTimerForGame(activeGame);
     renderDeck(deck);
   }
 

@@ -171,6 +171,11 @@
         </header>
         <div id="level-options" class="level-options" role="radiogroup" aria-label="Níveis disponíveis"></div>
         <div id="level-dictionary"></div>
+        <div class="selection-settings">
+          <button type="button" class="btn-action" id="time-limit-toggle" aria-describedby="time-limit-note"></button>
+          <p id="time-limit-note" class="selection-note">Tempo por rodada: começa ao virar a primeira carta e vale só nos modos competitivos (Duelo e Equipes). No Treino nunca há cronômetro.</p>
+          <span id="time-limit-status" class="sr-only" aria-live="polite"></span>
+        </div>
         <div class="selection-actions">
           <button type="button" class="btn-action" id="change-theme">Trocar tema</button>
           <button type="button" class="btn-action btn-primary" id="start-level">Iniciar nível</button>
@@ -235,6 +240,23 @@
       });
       group.appendChild(button);
     });
+
+    const timerApi = window.DVC_TIMER;
+    const timeToggle = container.querySelector('#time-limit-toggle');
+    const timeStatus = container.querySelector('#time-limit-status');
+    if (timeToggle && timerApi && options.onTimeLimitChange) {
+      let timeLimit = timerApi.normalizeTimeLimit(options.timeLimit);
+      const renderTimeLimit = () => {
+        timeToggle.textContent = `Tempo: ${timerApi.formatTimeLimit(timeLimit)}`;
+      };
+      renderTimeLimit();
+      timeToggle.addEventListener('click', () => {
+        timeLimit = timerApi.nextTimeLimit(timeLimit);
+        renderTimeLimit();
+        if (timeStatus) timeStatus.textContent = `Tempo por rodada: ${timerApi.formatTimeLimit(timeLimit)}.`;
+        options.onTimeLimitChange(timeLimit);
+      });
+    }
 
     changeThemeButton.addEventListener('click', () => {
       if (options.onChangeTheme) options.onChangeTheme();
@@ -336,6 +358,25 @@
     matchesBox.appendChild(matchesEl);
     stats.appendChild(attemptsBox);
     stats.appendChild(matchesBox);
+
+    const timerEl = element('div', undefined, {
+      class: 'hud-stat hud-timer', id: 'hud-timer', hidden: true
+    });
+    timerEl.appendChild(element('span', 'Tempo', { class: 'hud-stat-label' }));
+    const timerVisual = element('span', undefined, { class: 'timer-visual', 'aria-hidden': 'true' });
+    const timerRing = element('svg', undefined, {
+      class: 'timer-ring', viewBox: '0 0 36 36', width: '36', height: '36', focusable: 'false'
+    });
+    timerRing.appendChild(element('circle', undefined, { class: 'timer-ring-bg', cx: '18', cy: '18', r: '16' }));
+    timerRing.appendChild(element('circle', undefined, { class: 'timer-ring-fg', cx: '18', cy: '18', r: '16' }));
+    timerVisual.appendChild(timerRing);
+    const timerBar = element('span', undefined, { class: 'timer-bar' });
+    timerBar.appendChild(element('span', undefined, { class: 'timer-bar-fill' }));
+    timerVisual.appendChild(timerBar);
+    const timerCount = element('span', '0', { class: 'timer-count', id: 'timer-count' });
+    timerVisual.appendChild(timerCount);
+    timerEl.appendChild(timerVisual);
+    stats.appendChild(timerEl);
     header.appendChild(stats);
 
     const actions = element('div', undefined, { class: 'hud-actions' });
@@ -377,6 +418,8 @@
     const modeStateEl = element('div', '', { class: 'hud-mode-state', role: 'status', 'aria-live': 'polite' });
     const scoreboardEl = element('div', undefined, { class: 'participant-scoreboard' });
     container.appendChild(feedbackEl);
+    const timerSr = element('span', '', { id: 'timer-sr', class: 'sr-only', 'aria-live': 'polite' });
+    container.appendChild(timerSr);
     container.appendChild(modeStateEl);
     container.appendChild(scoreboardEl);
 
@@ -408,6 +451,34 @@
 
     function setHintDisabled(disabled) {
       hintBtn.disabled = disabled;
+    }
+
+    function showTimer(seconds) {
+      timerEl.classList.remove('is-warn', 'is-low', 'is-running');
+      timerEl.style.setProperty('--timer-dur', `${seconds}s`);
+      timerCount.textContent = String(seconds);
+      timerEl.hidden = false;
+      void timerEl.offsetWidth;
+      timerEl.classList.add('is-running');
+      timerSr.textContent = '';
+    }
+
+    function setTimerCount(remainingSeconds) {
+      timerCount.textContent = String(remainingSeconds);
+      if (remainingSeconds <= 10) timerEl.classList.add('is-warn');
+      else timerEl.classList.remove('is-warn');
+      if (remainingSeconds <= 5) timerEl.classList.add('is-low');
+      else timerEl.classList.remove('is-low');
+    }
+
+    function setTimerLevel(remainingSeconds) {
+      timerSr.textContent = `Restam ${remainingSeconds} segundos.`;
+    }
+
+    function hideTimer() {
+      timerEl.classList.remove('is-warn', 'is-low', 'is-running');
+      timerEl.hidden = true;
+      timerSr.textContent = '';
     }
 
     function updateModeState(state) {
@@ -443,7 +514,16 @@
     }
 
     if (options.modeState) updateModeState(options.modeState);
-    return { updateStats, setFeedback, setHintDisabled, updateModeState };
+    return {
+      updateStats,
+      setFeedback,
+      setHintDisabled,
+      updateModeState,
+      showTimer,
+      setTimerCount,
+      setTimerLevel,
+      hideTimer
+    };
   }
 
   function showVictoryModal(container, options) {
