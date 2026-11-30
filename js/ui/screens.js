@@ -171,6 +171,11 @@
         </header>
         <div id="level-options" class="level-options" role="radiogroup" aria-label="Níveis disponíveis"></div>
         <div id="level-dictionary"></div>
+        <div class="selection-settings">
+          <button type="button" class="btn-action" id="time-limit-toggle" aria-describedby="time-limit-note"></button>
+          <p id="time-limit-note" class="selection-note">Tempo por rodada: começa ao virar a primeira carta e vale só nos modos competitivos (Duelo e Equipes). No Treino nunca há cronômetro.</p>
+          <span id="time-limit-status" class="sr-only" aria-live="polite"></span>
+        </div>
         <div class="selection-actions">
           <button type="button" class="btn-action" id="change-theme">Trocar tema</button>
           <button type="button" class="btn-action btn-primary" id="start-level">Iniciar nível</button>
@@ -236,6 +241,23 @@
       group.appendChild(button);
     });
 
+    const timerApi = window.DVC_TIMER;
+    const timeToggle = container.querySelector('#time-limit-toggle');
+    const timeStatus = container.querySelector('#time-limit-status');
+    if (timeToggle && timerApi && options.onTimeLimitChange) {
+      let timeLimit = timerApi.normalizeTimeLimit(options.timeLimit);
+      const renderTimeLimit = () => {
+        timeToggle.textContent = `Tempo: ${timerApi.formatTimeLimit(timeLimit)}`;
+      };
+      renderTimeLimit();
+      timeToggle.addEventListener('click', () => {
+        timeLimit = timerApi.nextTimeLimit(timeLimit);
+        renderTimeLimit();
+        if (timeStatus) timeStatus.textContent = `Tempo por rodada: ${timerApi.formatTimeLimit(timeLimit)}.`;
+        options.onTimeLimitChange(timeLimit);
+      });
+    }
+
     changeThemeButton.addEventListener('click', () => {
       if (options.onChangeTheme) options.onChangeTheme();
     });
@@ -268,6 +290,17 @@
             <span class="hud-stat-label">Pares</span>
             <span class="hud-stat-value" id="hud-matches">0 / ${options.totalPairs || 6}</span>
           </div>
+          <div class="hud-stat hud-timer" id="hud-timer" hidden>
+            <span class="hud-stat-label">Tempo</span>
+            <span class="timer-visual" aria-hidden="true">
+              <svg class="timer-ring" viewBox="0 0 36 36" width="36" height="36" focusable="false">
+                <circle class="timer-ring-bg" cx="18" cy="18" r="16"></circle>
+                <circle class="timer-ring-fg" cx="18" cy="18" r="16"></circle>
+              </svg>
+              <span class="timer-bar"><span class="timer-bar-fill"></span></span>
+              <span class="timer-count" id="timer-count">0</span>
+            </span>
+          </div>
         </div>
         <div class="hud-actions">
           <button type="button" class="btn-action" id="btn-change-theme">Trocar tema</button>
@@ -282,6 +315,7 @@
         </div>
       </header>
       <div id="feedback-region" class="feedback-banner" role="status" aria-live="polite"></div>
+      <span id="timer-sr" class="sr-only" aria-live="polite"></span>
     `;
 
     const attemptsEl = container.querySelector('#hud-attempts');
@@ -289,6 +323,9 @@
     const feedbackEl = container.querySelector('#feedback-region');
     const hintBtn = container.querySelector('#btn-hint');
     const restartBtn = container.querySelector('#btn-restart');
+    const timerEl = container.querySelector('#hud-timer');
+    const timerSr = container.querySelector('#timer-sr');
+    const timerCount = container.querySelector('#timer-count');
     container.querySelector('#btn-change-theme').addEventListener('click', options.onChangeTheme || function() {});
     container.querySelector('#btn-change-level').addEventListener('click', options.onChangeLevel || function() {});
     hintBtn.addEventListener('click', onHint);
@@ -326,7 +363,40 @@
       if (hintBtn) hintBtn.disabled = disabled;
     }
 
-    return { updateStats, setFeedback, setHintDisabled };
+    // Anel regressivo: preenchimento contínuo por CSS (sem piscar, RF-07); sem som (RA-01).
+    function showTimer(seconds) {
+      if (!timerEl) return;
+      timerEl.classList.remove('is-warn', 'is-low', 'is-running');
+      timerEl.style.setProperty('--timer-dur', `${seconds}s`);
+      if (timerCount) timerCount.textContent = String(seconds);
+      timerEl.hidden = false;
+      void timerEl.offsetWidth; // força reflow para reiniciar a animação
+      timerEl.classList.add('is-running');
+      if (timerSr) timerSr.textContent = '';
+    }
+
+    // Número visível a cada segundo (aria-hidden: o leitor de tela só ouve os marcos) e cor por faixa.
+    function setTimerCount(remainingSeconds) {
+      if (!timerEl) return;
+      if (timerCount) timerCount.textContent = String(remainingSeconds);
+      timerEl.classList.toggle('is-warn', remainingSeconds <= 10);
+      timerEl.classList.toggle('is-low', remainingSeconds <= 5);
+    }
+
+    // Só nos marcos (15, 10, 5 s) para não poluir o leitor de tela.
+    function setTimerLevel(remainingSeconds) {
+      if (!timerEl) return;
+      if (timerSr) timerSr.textContent = `Restam ${remainingSeconds} segundos.`;
+    }
+
+    function hideTimer() {
+      if (!timerEl) return;
+      timerEl.classList.remove('is-warn', 'is-low', 'is-running');
+      timerEl.hidden = true;
+      if (timerSr) timerSr.textContent = '';
+    }
+
+    return { updateStats, setFeedback, setHintDisabled, showTimer, setTimerCount, setTimerLevel, hideTimer };
   }
 
   function showVictoryModal(container, options) {
