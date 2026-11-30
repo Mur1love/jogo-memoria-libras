@@ -50,6 +50,59 @@ document.addEventListener('DOMContentLoaded', function() {
   let mismatchStartTime = 0;
   let hintTimeouts = new Set();
   let hud = null;
+  let roundTimer = null;
+  let roundSeconds = 0;
+  const timerApi = window.DVC_TIMER;
+
+  // Modo da partida. Hoje só existe o Treino (sem cronômetro, RF-18).
+  // TEMPORÁRIO até a issue dos modos Duelo/Equipes (#4): ?modo=duelo ou ?modo=equipes
+  // força o modo competitivo para poder ver o anel funcionando. Remover quando os modos existirem.
+  function getGameMode() {
+    const search = window.location && window.location.search;
+    const match = search && /[?&]modo=(duelo|equipes)(&|$)/.exec(search);
+    return match ? match[1] : 'treino';
+  }
+
+  function hudCall(method, arg) {
+    if (hud && typeof hud[method] === 'function') hud[method](arg);
+  }
+
+  function stopRoundTimer() {
+    if (roundTimer) roundTimer.stop();
+  }
+
+  // Tempo esgotado: mesmo caminho do "não combinou", sem texto punitivo (RA-15).
+  function handleRoundExpire() {
+    if (!activeGame) return;
+    const unrevealed = typeof activeGame.expirePending === 'function' ? activeGame.expirePending() : null;
+    (unrevealed || []).forEach(card => {
+      const component = cardComponents.get(card.cardId);
+      if (component) {
+        component.setShake(false);
+        component.flip(false);
+      }
+    });
+    if (hud) hud.setFeedback('Quase! Tente de novo.', 'soft', settings.revealDelay || 2500);
+  }
+
+  function createRoundTimerForGame() {
+    roundTimer = null;
+    roundSeconds = 0;
+    if (!timerApi || !timerApi.isTimerActive(settings.timeLimit, getGameMode())) return;
+    roundSeconds = timerApi.normalizeTimeLimit(settings.timeLimit);
+    roundTimer = timerApi.createRoundTimer({
+      setTimeout: (callback, delay) => setTimeout(callback, delay),
+      clearTimeout: handle => clearTimeout(handle),
+      onStart: seconds => hudCall('showTimer', seconds),
+      onTick: remaining => hudCall('setTimerCount', remaining),
+      onMilestone: remaining => hudCall('setTimerLevel', remaining),
+      onStop: () => hudCall('hideTimer'),
+      onExpire: () => {
+        hudCall('hideTimer');
+        handleRoundExpire();
+      }
+    });
+  }
 
   function setView(view) {
     screenContainer.hidden = view !== 'selection';
@@ -77,6 +130,8 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   function clearGameView() {
+    stopRoundTimer();
+    roundTimer = null;
     clearMismatchTimer();
     clearVictoryTimer();
     clearHintTimers();
@@ -121,6 +176,11 @@ document.addEventListener('DOMContentLoaded', function() {
       onSelect: function(level) {
         currentLevel = level;
       },
+      timeLimit: settings.timeLimit,
+      onTimeLimitChange: function(seconds) {
+        if (store) settings = store.saveSettings({ timeLimit: seconds });
+        else settings = Object.assign({}, settings, { timeLimit: seconds });
+      },
       onChangeTheme: showThemeSelection,
       onStart: function(level) {
         currentLevel = level;
@@ -156,6 +216,13 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const result = activeGame.flipCard(cardData.cardId);
     if (result.status === 'ignored') return;
+
+    // A primeira carta de um par inicia (ou reinicia) a contagem; qualquer outro
+    // resultado (acerto, "quase" ou fim de jogo) a encerra.
+    if (roundTimer) {
+      if (result.status === 'flipped') roundTimer.start(roundSeconds);
+      else roundTimer.stop();
+    }
 
     const component = cardComponents.get(cardData.cardId);
     if (component) component.flip(true);
@@ -235,6 +302,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     setView('game');
+    createRoundTimerForGame();
     activeGame = window.DVC_GAME.createSession({
       deck,
       theme: currentTheme,

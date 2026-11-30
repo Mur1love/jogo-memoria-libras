@@ -77,9 +77,15 @@ class FakeDocument {
   }
 }
 
-function loadMain() {
+function loadMain(options = {}) {
+  const hudCalls = [];
+  const expireCalls = [];
+  const flipResults = (options.flipResults || ['finished']).slice();
   const document = new FakeDocument();
   const timers = new Map();
+  const timerWindow = { window: {} };
+  vm.createContext(timerWindow);
+  vm.runInContext(fs.readFileSync('js/core/timer.js', 'utf8'), timerWindow);
   let nextTimerId = 0;
   let themeOptions;
   let hudOptions;
@@ -93,8 +99,9 @@ function loadMain() {
 
   const window = {
     innerWidth: 1200,
+    location: { search: options.search || '' },
     DVC_STORE: {
-      getSettings: () => ({ revealDelay: 2500, conceptTheme: 'computacao' }),
+      getSettings: () => ({ revealDelay: 2500, conceptTheme: 'computacao', timeLimit: options.timeLimit }),
       saveSettings: settings => settings,
       getProgress: () => ({ discovered: [], mastered: [] }),
       getLevelProgress: () => ({ bestStars: 0, history: [] })
@@ -106,10 +113,15 @@ function loadMain() {
       CONFIG_NIVEIS: { 1: { nome: 'Conhecer' } },
       buildLevel: () => deck
     },
+    DVC_TIMER: timerWindow.window.DVC_TIMER,
     DVC_GAME: {
       createSession: () => ({
-        getState: () => ({ status: 'idle' }),
-        flipCard: () => ({ status: 'finished', cards: deck.slice(0, 2), attempts: 4, stars: 3 })
+        getState: () => ({ status: 'idle', attempts: 0, matchedPairs: 0, totalPairs: 4 }),
+        expirePending: () => { expireCalls.push(true); return [deck[0]]; },
+        flipCard: () => {
+          const status = flipResults.length > 1 ? flipResults.shift() : flipResults[0];
+          return { status, card: deck[0], cards: deck.slice(0, 2), attempts: 4, stars: 3 };
+        }
       })
     },
     DVC_CARD: {
@@ -134,7 +146,13 @@ function loadMain() {
       showLevelSelection: (container, options) => { themeOptions = null; options.onStart(1); },
       createHUD: (container, options) => {
         hudOptions = options;
-        return { updateStats() {}, setFeedback() {} };
+        return {
+          updateStats() {},
+          setFeedback() {},
+          showTimer: seconds => hudCalls.push(['show', seconds]),
+          setTimerLevel: seconds => hudCalls.push(['level', seconds]),
+          hideTimer: () => hudCalls.push(['hide'])
+        };
       },
       showVictoryModal: () => { victoryModalCount++; }
     }
@@ -169,6 +187,18 @@ function loadMain() {
         timer.callback();
       }
     },
+    clickCard(index = 0) {
+      const board = document.getElementById('board');
+      board.children[index].onCardClick(board.children[index].cardData);
+    },
+    get timerDelays() { return Array.from(timers.values()).map(t => t.delay).sort((a, b) => a - b); },
+    runTimerWithDelay(delay) {
+      for (const [id, t] of Array.from(timers)) {
+        if (t.delay === delay) { timers.delete(id); t.callback(); }
+      }
+    },
+    hudCalls,
+    expireCalls,
     get victoryModalCount() { return victoryModalCount; }
   };
 }
@@ -182,4 +212,60 @@ test('não mostra vitória antiga depois que a pessoa navega para outro tema', (
   app.runPendingTimers();
 
   assert.strictEqual(app.victoryModalCount, 0);
+});
+
+test('Treino: nenhum cronômetro, mesmo com o tempo ligado nas configurações', () => {
+  const app = loadMain({ timeLimit: 20, flipResults: ['flipped'] });
+  app.beginGame();
+  app.clickCard(0);
+  assert.deepEqual(app.hudCalls, []);
+  assert.deepEqual(app.timerDelays, []);
+});
+
+test('Duelo com tempo desligado: nenhum cronômetro', () => {
+  const app = loadMain({ search: '?modo=duelo', timeLimit: 0, flipResults: ['flipped'] });
+  app.beginGame();
+  app.clickCard(0);
+  assert.deepEqual(app.hudCalls, []);
+});
+
+test('Duelo com tempo ligado: o tempo só começa ao virar a primeira carta', () => {
+  const app = loadMain({ search: '?modo=duelo', timeLimit: 20, flipResults: ['flipped'] });
+  app.beginGame();
+  assert.deepEqual(app.hudCalls, []);
+  assert.deepEqual(app.timerDelays, []);
+  app.clickCard(0);
+  assert.deepEqual(app.hudCalls, [['show', 20]]);
+  assert.ok(app.timerDelays.includes(20000));
+});
+
+test('Duelo: ao esgotar, desvira com "Quase!" e fica parado até a próxima primeira carta', () => {
+  const app = loadMain({ search: '?modo=duelo', timeLimit: 20, flipResults: ['flipped'] });
+  app.beginGame();
+  app.clickCard(0);
+  app.runTimerWithDelay(20000);
+  assert.equal(app.expireCalls.length, 1);
+  assert.deepEqual(app.hudCalls.at(-1), ['hide']);
+  assert.deepEqual(app.timerDelays, []);
+});
+
+test('Duelo: virar outra primeira carta (terceira carta) reinicia a contagem', () => {
+  const app = loadMain({ search: '?modo=duelo', timeLimit: 15, flipResults: ['flipped'] });
+  app.beginGame();
+  app.clickCard(0);
+  app.clickCard(1);
+  assert.equal(app.hudCalls.filter(c => c[0] === 'show').length, 2);
+  assert.equal(app.timerDelays.filter(d => d === 15000).length, 1);
+});
+
+test('Duelo: acerto, "quase" e fim de jogo escondem o anel e cancelam a expiração', () => {
+  for (const second of ['match', 'mismatch', 'finished']) {
+    const app = loadMain({ search: '?modo=duelo', timeLimit: 15, flipResults: ['flipped', second] });
+    app.beginGame();
+    app.clickCard(0);
+    app.clickCard(1);
+    assert.deepEqual(app.hudCalls.at(-1), ['hide'], second);
+    assert.deepEqual(app.timerDelays.filter(d => d === 15000), [], second);
+    assert.equal(app.expireCalls.length, 0, second);
+  }
 });
