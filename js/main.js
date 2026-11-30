@@ -191,6 +191,11 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   }
 
+  function saveTimeLimit(seconds) {
+    if (store) settings = store.saveSettings({ timeLimit: seconds });
+    else settings = Object.assign({}, settings, { timeLimit: seconds });
+  }
+
   function showLevelSelection() {
     clearGameView();
     if (appContainer.classList) appContainer.classList.remove('selection-screen');
@@ -212,10 +217,7 @@ document.addEventListener('DOMContentLoaded', function() {
         currentLevel = level;
       },
       timeLimit: settings.timeLimit,
-      onTimeLimitChange: function(seconds) {
-        if (store) settings = store.saveSettings({ timeLimit: seconds });
-        else settings = Object.assign({}, settings, { timeLimit: seconds });
-      },
+      onTimeLimitChange: saveTimeLimit,
       onChangeTheme: showThemeSelection,
       onStart: function(level) {
         currentLevel = level;
@@ -528,6 +530,8 @@ document.addEventListener('DOMContentLoaded', function() {
         window.DVC_SCREENS.showSettings(appContainer, {
           projectorMode: Boolean(settings.projectorMode),
           onProjectorChange: saveProjectorMode,
+          timeLimit: settings.timeLimit,
+          onTimeLimitChange: saveTimeLimit,
           onBack: showModeSelection
         });
       }

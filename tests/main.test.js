@@ -87,6 +87,7 @@ function loadMain(options = {}) {
   let setupOptions;
   let themeOptions;
   let levelOptions;
+  let settingsOptions;
   let hudOptions;
   let victoryModalCount = 0;
   const hudCalls = [];
@@ -177,7 +178,7 @@ function loadMain(options = {}) {
       getConceptsByTheme: (concepts, theme) => concepts.filter(concept => concept.tema === theme),
       showModeSelection: (container, options) => { modeOptions = options; },
       showModeSetup: (container, options) => { setupOptions = options; },
-      showSettings: () => {},
+      showSettings: (container, options) => { settingsOptions = options; },
       showThemeSelection: (container, options) => { themeOptions = options; },
       showLevelSelection: (container, options) => { levelOptions = options; },
       createHUD: (container, options) => {
@@ -293,7 +294,8 @@ function loadMain(options = {}) {
     },
     confirmSignal() { hudOptions.onConfirmSignal(); },
     leaveGame() { hudOptions.onChangeTheme(); },
-    updateTimeLimit(seconds) { levelOptions.onTimeLimitChange(seconds); },
+    openSettings() { modeOptions.onOpenSettings(); },
+    updateTimeLimit(seconds) { settingsOptions.onTimeLimitChange(seconds); },
     continueTheme(theme = 'computacao') { themeOptions.onContinue(theme); },
     startLevel(level = 1) { levelOptions.onStart(level); },
     advanceTime(milliseconds) { clock.now += milliseconds; },
@@ -320,6 +322,7 @@ function loadMain(options = {}) {
     get gameSession() { return gameSessions.at(-1); },
     get modeSession() { return modeSessions.at(-1); },
     get hudOptions() { return hudOptions; },
+    get settingsOptions() { return settingsOptions; },
     get hudCalls() { return hudCalls; },
     get victoryModalCount() { return victoryModalCount; },
     get deckBuildCalls() { return deckBuildCalls; },
@@ -441,15 +444,15 @@ test('expiração desvira só a primeira carta sem tentativa, pontuação ou tro
   assert.ok(app.hudCalls.some(([action, message]) => action === 'feedback' && message === 'Quase! Tente de novo.'));
 });
 
-test('controles do cronômetro salvam a configuração e a seleção de nível a recupera', () => {
+test('Configurações ativam o cronômetro persistido para a próxima partida competitiva', () => {
   const app = loadMain({ timeLimit: 0 });
-  app.beginGame('computacao', 1, 'duelo');
+  app.openSettings();
 
+  assert.equal(app.settingsOptions.timeLimit, 0);
   app.updateTimeLimit(25);
   assert.equal(app.currentSettings.timeLimit, 25);
-  app.continueTheme('computacao');
-  assert.equal(app.timeLimit, 25);
-  app.startLevel(1);
+
+  app.beginGame('computacao', 1, 'duelo');
   app.clickCard(0);
 
   assert.ok(app.hudCalls.some(([action, seconds]) => action === 'show' && seconds === 25));

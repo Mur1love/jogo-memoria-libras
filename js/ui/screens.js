@@ -156,6 +156,25 @@
     if (selectedThemeButton) selectedThemeButton.button.focus();
   }
 
+  function setupTimeLimitToggle(container, options) {
+    const timerApi = window.DVC_TIMER;
+    const timeToggle = container.querySelector('#time-limit-toggle');
+    const timeStatus = container.querySelector('#time-limit-status');
+    if (!timeToggle || !timerApi || !options.onTimeLimitChange) return;
+
+    let timeLimit = timerApi.normalizeTimeLimit(options.timeLimit);
+    const renderTimeLimit = () => {
+      timeToggle.textContent = `Tempo: ${timerApi.formatTimeLimit(timeLimit)}`;
+    };
+    renderTimeLimit();
+    timeToggle.addEventListener('click', () => {
+      timeLimit = timerApi.nextTimeLimit(timeLimit);
+      renderTimeLimit();
+      if (timeStatus) timeStatus.textContent = `Tempo por rodada: ${timerApi.formatTimeLimit(timeLimit)}.`;
+      options.onTimeLimitChange(timeLimit);
+    });
+  }
+
   function showLevelSelection(container, options) {
     const theme = options.theme;
     const concepts = options.concepts || [];
@@ -241,22 +260,7 @@
       group.appendChild(button);
     });
 
-    const timerApi = window.DVC_TIMER;
-    const timeToggle = container.querySelector('#time-limit-toggle');
-    const timeStatus = container.querySelector('#time-limit-status');
-    if (timeToggle && timerApi && options.onTimeLimitChange) {
-      let timeLimit = timerApi.normalizeTimeLimit(options.timeLimit);
-      const renderTimeLimit = () => {
-        timeToggle.textContent = `Tempo: ${timerApi.formatTimeLimit(timeLimit)}`;
-      };
-      renderTimeLimit();
-      timeToggle.addEventListener('click', () => {
-        timeLimit = timerApi.nextTimeLimit(timeLimit);
-        renderTimeLimit();
-        if (timeStatus) timeStatus.textContent = `Tempo por rodada: ${timerApi.formatTimeLimit(timeLimit)}.`;
-        options.onTimeLimitChange(timeLimit);
-      });
-    }
+    setupTimeLimitToggle(container, options);
 
     changeThemeButton.addEventListener('click', () => {
       if (options.onChangeTheme) options.onChangeTheme();
@@ -773,6 +777,20 @@
       (options.onProjectorChange || function() {})(Boolean(projector.checked));
     });
     addLabel(container, 'Modo projetor', projector);
+
+    const timerSettings = element('div', undefined, { class: 'selection-settings' });
+    timerSettings.appendChild(element('button', undefined, {
+      type: 'button', class: 'btn-action', id: 'time-limit-toggle', 'aria-describedby': 'time-limit-note'
+    }));
+    timerSettings.appendChild(element('p', 'Tempo por rodada: começa ao virar a primeira carta e vale só nos modos competitivos (Duelo e Equipes). No Treino nunca há cronômetro.', {
+      id: 'time-limit-note', class: 'selection-note'
+    }));
+    timerSettings.appendChild(element('span', '', {
+      id: 'time-limit-status', class: 'sr-only', 'aria-live': 'polite'
+    }));
+    container.appendChild(timerSettings);
+    setupTimeLimitToggle(container, options);
+
     const actions = actionContainer();
     const back = element('button', 'Voltar', { type: 'button', class: 'btn-action', 'data-action': 'back' });
     back.addEventListener('click', options.onBack || function() {});

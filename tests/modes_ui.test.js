@@ -66,7 +66,9 @@ class FakeDocument {
 function loadScreens() {
   const sandbox = { window: {}, document: new FakeDocument(), setTimeout, clearTimeout };
   vm.createContext(sandbox);
-  vm.runInContext(fs.readFileSync('js/ui/screens.js', 'utf8'), sandbox);
+  ['js/core/timer.js', 'js/ui/screens.js'].forEach(file => {
+    vm.runInContext(fs.readFileSync(file, 'utf8'), sandbox);
+  });
   return sandbox.window.DVC_SCREENS;
 }
 
@@ -329,6 +331,23 @@ test('team_resize_preserves_existing_values_and_defaults_only_new_rows', () => {
   assert.deepEqual(names.map(input => input.value), ['Equipe Aurora', 'Equipe Mar']);
   assert.deepEqual(shapes.map(select => select.value), ['triangle', 'circle']);
   assert.deepEqual(colors.map(select => select.value), ['#9333ea', '#0891b2']);
+});
+
+test('settings expose the opt-in round timer and persist each selected limit', () => {
+  const screens = loadScreens();
+  const container = new FakeElement();
+  const selectedLimits = [];
+  screens.showSettings(container, {
+    timeLimit: 0,
+    onTimeLimitChange: seconds => selectedLimits.push(seconds)
+  });
+
+  const toggle = container.querySelector('#time-limit-toggle');
+  assert.ok(toggle);
+  assert.equal(toggle.textContent, 'Tempo: desligado');
+  toggle.click();
+  assert.equal(toggle.textContent, 'Tempo: 15s');
+  assert.deepEqual(selectedLimits, [15]);
 });
 
 test('projector_setting_callback_updates_without_reload', () => {
