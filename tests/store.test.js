@@ -42,11 +42,13 @@ test('salvar tema de conceitos preserva configurações legadas existentes', () 
 
   assert.deepStrictEqual(JSON.parse(JSON.stringify(store.getSettings())), {
     ...legacySettings,
-    conceptTheme: 'escola'
+    conceptTheme: 'escola',
+    projectorMode: false
   });
   assert.deepStrictEqual(JSON.parse(storage.getItem('dvc.v1.settings')), {
     ...legacySettings,
-    conceptTheme: 'escola'
+    conceptTheme: 'escola',
+    projectorMode: false
   });
 });
 
@@ -92,4 +94,27 @@ test('descobertas e domínio continuam globais entre temas', () => {
 
   assert.ok(Array.from(progress.discovered).includes('cadeira'));
   assert.ok(Array.from(progress.mastered).includes('cadeira'));
+});
+
+test('projector_mode_defaults_to_false', () => {
+  const { store } = loadStore();
+  assert.equal(store.getSettings().projectorMode, false);
+});
+
+test('projector_mode_persists', () => {
+  const { store } = loadStore();
+  store.saveSettings({ projectorMode: true });
+  assert.equal(store.getSettings().projectorMode, true);
+});
+
+test('projector_mode_save_preserves_legacy_settings', () => {
+  const { store } = loadStore();
+  store.saveSettings({ theme: 'claro', revealDelay: 1800 });
+  const saved = store.saveSettings({ projectorMode: true });
+  assert.equal(saved.revealDelay, 1800);
+  assert.equal(saved.playbackRate, 1);
+  assert.equal(saved.contrast, 'padrao');
+  assert.equal(saved.theme, 'claro');
+  assert.equal(saved.reducedMotion, false);
+  assert.equal(saved.projectorMode, true);
 });

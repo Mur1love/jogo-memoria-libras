@@ -61,7 +61,8 @@
     speedGroup.setAttribute('aria-label', 'Velocidade do vídeo');
     const closeButton = createButton('btn-action btn-primary video-modal-close', 'Fechar', `Fechar vídeo de ${palavra}`);
 
-    const component = window.DVC_VIDEO.create({
+    let component = null;
+    component = window.DVC_VIDEO.create({
       videoSrc: opts.videoSrc,
       palavra: palavra,
       onFallback: syncControls
@@ -90,6 +91,7 @@
 
     // Sem vídeo carregável, mostra só o placeholder (RF-16): sem replay nem velocidade inúteis.
     function syncControls() {
+      if (!component) return;
       const hasVideo = component.hasVideo();
       replayButton.hidden = !hasVideo;
       speedGroup.hidden = !hasVideo;

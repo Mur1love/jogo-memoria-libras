@@ -10,6 +10,7 @@ test('index.html inclui todos os scripts na ordem correta exigida pelo PRD', () 
     'store.js',
     'deck.js',
     'game.js',
+    'modes.js',
     'video.js',
     'card.js',
     'screens.js',

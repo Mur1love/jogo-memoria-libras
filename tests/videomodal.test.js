@@ -69,7 +69,7 @@ function setup(options = {}) {
       create(createOptions) {
         calls.created = createOptions;
         fallbackCallback = createOptions.onFallback;
-        return {
+        const component = {
           element: new FakeElement('div', document),
           play() { calls.play++; },
           pause() { calls.pause++; },
@@ -77,6 +77,8 @@ function setup(options = {}) {
           setPlaybackRate(rate) { calls.rates.push(rate); },
           hasVideo: () => videoAvailable
         };
+        if (!videoAvailable) createOptions.onFallback();
+        return component;
       }
     }
   };

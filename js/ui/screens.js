@@ -271,88 +271,178 @@
     if (selectedLevelButton) selectedLevelButton.button.focus();
   }
 
+  function clear(container) {
+    container.innerHTML = '';
+    if (Array.isArray(container.children)) container.children.length = 0;
+  }
+
+  function element(tag, text, attrs) {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    Object.keys(attrs || {}).forEach(function(name) {
+      const value = attrs[name];
+      if (name === 'checked' || name === 'disabled' || name === 'hidden') node[name] = Boolean(value);
+      else if (name === 'value') node.value = value;
+      else node.setAttribute(name, value);
+    });
+    return node;
+  }
+
+  const SHAPE_CLASSES = Object.freeze({
+    circle: 'shape-circulo',
+    square: 'shape-quadrado',
+    triangle: 'shape-triangulo'
+  });
+  const COLOR_CLASSES = Object.freeze({
+    '#2563eb': 'marker-color-blue',
+    '#dc2626': 'marker-color-red',
+    '#16a34a': 'marker-color-green',
+    '#ca8a04': 'marker-color-yellow',
+    '#9333ea': 'marker-color-purple',
+    '#0891b2': 'marker-color-cyan'
+  });
+  const SHAPE_NAMES = Object.freeze({ circle: 'círculo', square: 'quadrado', triangle: 'triângulo' });
+  const COLOR_NAMES = Object.freeze({
+    '#2563eb': 'azul', '#dc2626': 'vermelho', '#16a34a': 'verde',
+    '#ca8a04': 'amarelo', '#9333ea': 'roxo', '#0891b2': 'ciano'
+  });
+
+  function addLabel(container, text, control) {
+    const label = element('label', text);
+    if (control.id) label.setAttribute('for', control.id);
+    label.appendChild(control);
+    container.appendChild(label);
+    return label;
+  }
+
+  function participantMarker(participant) {
+    const shape = SHAPE_CLASSES[participant.shape] || SHAPE_CLASSES.circle;
+    const color = COLOR_CLASSES[participant.color] || COLOR_CLASSES['#2563eb'];
+    return element('span', '', {
+      class: 'participant-marker ' + shape + ' ' + color,
+      role: 'img',
+      'aria-label': 'Marcador: ' + (SHAPE_NAMES[participant.shape] || SHAPE_NAMES.circle) + ' ' + (COLOR_NAMES[participant.color] || COLOR_NAMES['#2563eb'])
+    });
+  }
+
+  function actionContainer(className) {
+    return element('div', undefined, { class: className || 'selection-actions' });
+  }
+
   function createHUD(container, options) {
+    options = options || {};
     const onHint = options.onHint || function() {};
     const onRestart = options.onRestart || function() {};
+    const onConfirmSignal = options.onConfirmSignal || function() {};
+    clear(container);
 
-    container.innerHTML = `
-      <header class="hud" role="region" aria-label="Painel de controle do jogo">
-        <div class="hud-title">
-          <span aria-hidden="true">🎬</span>
-          <span>Dicionário Vivo — ${options.themeName || 'Computação'} · Nível ${options.level || 1}: ${options.levelName || 'Conhecer'}</span>
-        </div>
-        <div class="hud-stats">
-          <div class="hud-stat">
-            <span class="hud-stat-label">Tentativas</span>
-            <span class="hud-stat-value" id="hud-attempts">0</span>
-          </div>
-          <div class="hud-stat">
-            <span class="hud-stat-label">Pares</span>
-            <span class="hud-stat-value" id="hud-matches">0 / ${options.totalPairs || 6}</span>
-          </div>
-          <div class="hud-stat hud-timer" id="hud-timer" hidden>
-            <span class="hud-stat-label">Tempo</span>
-            <span class="timer-visual" aria-hidden="true">
-              <svg class="timer-ring" viewBox="0 0 36 36" width="36" height="36" focusable="false">
-                <circle class="timer-ring-bg" cx="18" cy="18" r="16"></circle>
-                <circle class="timer-ring-fg" cx="18" cy="18" r="16"></circle>
-              </svg>
-              <span class="timer-bar"><span class="timer-bar-fill"></span></span>
-              <span class="timer-count" id="timer-count">0</span>
-            </span>
-          </div>
-        </div>
-        <div class="hud-actions">
-          <button type="button" class="btn-action" id="btn-change-theme">Trocar tema</button>
-          <button type="button" class="btn-action" id="btn-change-level">Trocar nível</button>
-          <button type="button" class="btn-action" id="btn-hint" aria-label="Pedir dica de um par">
-            <img src="assets/ui/lampada.svg" alt="" aria-hidden="true" style="width:20px;height:20px;">
-            <span>Dica</span>
-          </button>
-          <button type="button" class="btn-action" id="btn-restart" aria-label="Reiniciar partida">
-            <span>Reiniciar</span>
-          </button>
-        </div>
-      </header>
-      <div id="feedback-region" class="feedback-banner" role="status" aria-live="polite"></div>
-      <span id="timer-sr" class="sr-only" aria-live="polite"></span>
-    `;
+    const header = element('header', undefined, {
+      class: 'hud', role: 'region', 'aria-label': 'Painel de controle do jogo'
+    });
+    const title = element('div', undefined, { class: 'hud-title' });
+    title.appendChild(element('span', '🎬', { 'aria-hidden': 'true' }));
+    title.appendChild(element('span', 'Dicionário Vivo — ' + (options.themeName || 'Computação') + ' · Nível ' +
+      (options.level || 1) + ': ' + (options.levelName || 'Conhecer')));
+    header.appendChild(title);
 
-    const attemptsEl = container.querySelector('#hud-attempts');
-    const matchesEl = container.querySelector('#hud-matches');
-    const feedbackEl = container.querySelector('#feedback-region');
-    const hintBtn = container.querySelector('#btn-hint');
-    const restartBtn = container.querySelector('#btn-restart');
-    const timerEl = container.querySelector('#hud-timer');
-    const timerSr = container.querySelector('#timer-sr');
-    const timerCount = container.querySelector('#timer-count');
-    container.querySelector('#btn-change-theme').addEventListener('click', options.onChangeTheme || function() {});
-    container.querySelector('#btn-change-level').addEventListener('click', options.onChangeLevel || function() {});
+    const stats = element('div', undefined, { class: 'hud-stats' });
+    const attemptsBox = element('div', undefined, { class: 'hud-stat' });
+    attemptsBox.appendChild(element('span', 'Tentativas', { class: 'hud-stat-label' }));
+    const attemptsEl = element('span', '0', { class: 'hud-stat-value', id: 'hud-attempts' });
+    attemptsBox.appendChild(attemptsEl);
+    const matchesBox = element('div', undefined, { class: 'hud-stat' });
+    matchesBox.appendChild(element('span', 'Pares', { class: 'hud-stat-label' }));
+    const matchesEl = element('span', '0 / ' + (options.totalPairs || 6), {
+      class: 'hud-stat-value', id: 'hud-matches'
+    });
+    matchesBox.appendChild(matchesEl);
+    stats.appendChild(attemptsBox);
+    stats.appendChild(matchesBox);
+
+    const timerEl = element('div', undefined, {
+      class: 'hud-stat hud-timer', id: 'hud-timer', hidden: true
+    });
+    timerEl.appendChild(element('span', 'Tempo', { class: 'hud-stat-label' }));
+    const timerVisual = element('span', undefined, { class: 'timer-visual', 'aria-hidden': 'true' });
+    const timerRing = element('svg', undefined, {
+      class: 'timer-ring', viewBox: '0 0 36 36', width: '36', height: '36', focusable: 'false'
+    });
+    timerRing.appendChild(element('circle', undefined, { class: 'timer-ring-bg', cx: '18', cy: '18', r: '16' }));
+    timerRing.appendChild(element('circle', undefined, { class: 'timer-ring-fg', cx: '18', cy: '18', r: '16' }));
+    timerVisual.appendChild(timerRing);
+    const timerBar = element('span', undefined, { class: 'timer-bar' });
+    timerBar.appendChild(element('span', undefined, { class: 'timer-bar-fill' }));
+    timerVisual.appendChild(timerBar);
+    const timerCount = element('span', '0', { class: 'timer-count', id: 'timer-count' });
+    timerVisual.appendChild(timerCount);
+    timerEl.appendChild(timerVisual);
+    stats.appendChild(timerEl);
+    header.appendChild(stats);
+
+    const actions = element('div', undefined, { class: 'hud-actions' });
+    const changeThemeBtn = element('button', 'Trocar tema', {
+      type: 'button', class: 'btn-action', id: 'btn-change-theme'
+    });
+    const changeLevelBtn = element('button', 'Trocar nível', {
+      type: 'button', class: 'btn-action', id: 'btn-change-level'
+    });
+    const hintBtn = element('button', undefined, {
+      type: 'button', class: 'btn-action', id: 'btn-hint', 'aria-label': 'Pedir dica de um par'
+    });
+    hintBtn.appendChild(element('img', undefined, {
+      src: 'assets/ui/lampada.svg', alt: '', 'aria-hidden': 'true', style: 'width:20px;height:20px;'
+    }));
+    hintBtn.appendChild(element('span', 'Dica'));
+    const restartBtn = element('button', 'Reiniciar', {
+      type: 'button', class: 'btn-action', id: 'btn-restart', 'aria-label': 'Reiniciar partida'
+    });
+    actions.appendChild(changeThemeBtn);
+    actions.appendChild(changeLevelBtn);
+    actions.appendChild(hintBtn);
+    let signalBtn = null;
+    if (options.mode === 'equipes') {
+      signalBtn = element('button', 'Sinalizamos ✔', {
+        type: 'button', class: 'btn-action', 'data-action': 'confirm-signal'
+      });
+      signalBtn.hidden = options.modeState ? !Boolean(options.modeState.requireSignal) : false;
+      signalBtn.addEventListener('click', onConfirmSignal);
+      actions.appendChild(signalBtn);
+    }
+    actions.appendChild(restartBtn);
+    header.appendChild(actions);
+    container.appendChild(header);
+
+    const feedbackEl = element('div', '', {
+      id: 'feedback-region', class: 'feedback-banner', role: 'status', 'aria-live': 'polite'
+    });
+    const modeStateEl = element('div', '', { class: 'hud-mode-state', role: 'status', 'aria-live': 'polite' });
+    const scoreboardEl = element('div', undefined, { class: 'participant-scoreboard' });
+    container.appendChild(feedbackEl);
+    const timerSr = element('span', '', { id: 'timer-sr', class: 'sr-only', 'aria-live': 'polite' });
+    container.appendChild(timerSr);
+    container.appendChild(modeStateEl);
+    container.appendChild(scoreboardEl);
+
+    changeThemeBtn.addEventListener('click', options.onChangeTheme || function() {});
+    changeLevelBtn.addEventListener('click', options.onChangeLevel || function() {});
     hintBtn.addEventListener('click', onHint);
     restartBtn.addEventListener('click', onRestart);
-
     let feedbackTimeout = null;
 
     function updateStats(attempts, matches, totalPairs) {
-      if (attemptsEl) attemptsEl.textContent = String(attempts);
-      if (matchesEl) matchesEl.textContent = `${matches} / ${totalPairs}`;
+      attemptsEl.textContent = String(attempts);
+      matchesEl.textContent = matches + ' / ' + totalPairs;
     }
 
-    function setFeedback(message, type, durationMs = 2500) {
-      if (!feedbackEl) return;
+    function setFeedback(message, type, durationMs) {
+      durationMs = durationMs === undefined ? 2500 : durationMs;
       if (feedbackTimeout) clearTimeout(feedbackTimeout);
-
       feedbackEl.textContent = message;
       feedbackEl.className = 'feedback-banner';
-
-      if (type === 'ok') {
-        feedbackEl.classList.add('feedback-ok');
-      } else if (type === 'soft') {
-        feedbackEl.classList.add('feedback-soft');
-      }
-
+      if (type === 'ok') feedbackEl.classList.add('feedback-ok');
+      else if (type === 'soft') feedbackEl.classList.add('feedback-soft');
       if (durationMs > 0) {
-        feedbackTimeout = setTimeout(() => {
+        feedbackTimeout = setTimeout(function() {
           feedbackEl.textContent = '';
           feedbackEl.className = 'feedback-banner';
         }, durationMs);
@@ -360,33 +450,29 @@
     }
 
     function setHintDisabled(disabled) {
-      if (hintBtn) hintBtn.disabled = disabled;
+      hintBtn.disabled = disabled;
     }
 
-    // Anel regressivo: preenchimento contínuo por CSS (sem piscar, RF-07); sem som (RA-01).
     function showTimer(seconds) {
-      if (!timerEl) return;
       timerEl.classList.remove('is-warn', 'is-low', 'is-running');
       timerEl.style.setProperty('--timer-dur', `${seconds}s`);
-      if (timerCount) timerCount.textContent = String(seconds);
+      timerCount.textContent = String(seconds);
       timerEl.hidden = false;
-      void timerEl.offsetWidth; // força reflow para reiniciar a animação
+      void timerEl.offsetWidth;
       timerEl.classList.add('is-running');
-      if (timerSr) timerSr.textContent = '';
+      timerSr.textContent = '';
     }
 
-    // Número visível a cada segundo (aria-hidden: o leitor de tela só ouve os marcos) e cor por faixa.
     function setTimerCount(remainingSeconds) {
-      if (!timerEl) return;
-      if (timerCount) timerCount.textContent = String(remainingSeconds);
-      timerEl.classList.toggle('is-warn', remainingSeconds <= 10);
-      timerEl.classList.toggle('is-low', remainingSeconds <= 5);
+      timerCount.textContent = String(remainingSeconds);
+      if (remainingSeconds <= 10) timerEl.classList.add('is-warn');
+      else timerEl.classList.remove('is-warn');
+      if (remainingSeconds <= 5) timerEl.classList.add('is-low');
+      else timerEl.classList.remove('is-low');
     }
 
-    // Só nos marcos (15, 10, 5 s) para não poluir o leitor de tela.
     function setTimerLevel(remainingSeconds) {
-      if (!timerEl) return;
-      if (timerSr) timerSr.textContent = `Restam ${remainingSeconds} segundos.`;
+      timerSr.textContent = `Restam ${remainingSeconds} segundos.`;
     }
 
     // Pausa a animação do anel enquanto o vídeo ampliado está aberto.
@@ -402,10 +488,54 @@
       if (!timerEl) return;
       timerEl.classList.remove('is-warn', 'is-low', 'is-running', 'is-paused');
       timerEl.hidden = true;
-      if (timerSr) timerSr.textContent = '';
+      timerSr.textContent = '';
     }
 
-    return { updateStats, setFeedback, setHintDisabled, showTimer, setTimerCount, setTimerLevel, pauseTimer, resumeTimer, hideTimer };
+    function updateModeState(state) {
+      state = state || {};
+      const participants = state.participants || [];
+      const activeIndex = Number(state.activeIndex) || 0;
+      const active = participants[activeIndex];
+      if (signalBtn) signalBtn.hidden = !Boolean(state.requireSignal);
+      if (!active) {
+        if (modeStateEl.textContent) modeStateEl.textContent = '';
+        clear(scoreboardEl);
+        return;
+      }
+
+      let message = 'Vez de ' + active.name + '. Pontuação: ' + active.score + '.';
+      if (state.requireSignal) {
+        message += state.hasSignaled || state.signalConfirmed
+          ? ' Sinal confirmado.'
+          : ' Confirme o sinal antes de jogar.';
+      }
+      if (modeStateEl.textContent !== message) modeStateEl.textContent = message;
+      clear(scoreboardEl);
+      participants.forEach(function(participant, index) {
+        const row = element('div', undefined, {
+          class: 'participant-score-row' + (index === activeIndex ? ' is-active' : '')
+        });
+        row.appendChild(participantMarker(participant));
+        row.appendChild(element('span', participant.name, { class: 'participant-name' }));
+        row.appendChild(element('span', 'Pontuação: ' + participant.score, { class: 'participant-score' }));
+        if (index === activeIndex) row.appendChild(element('span', 'Sua vez', { class: 'participant-turn' }));
+        scoreboardEl.appendChild(row);
+      });
+    }
+
+    if (options.modeState) updateModeState(options.modeState);
+    return {
+      updateStats,
+      setFeedback,
+      setHintDisabled,
+      updateModeState,
+      showTimer,
+      setTimerCount,
+      setTimerLevel,
+      pauseTimer,
+      resumeTimer,
+      hideTimer
+    };
   }
 
   function showVictoryModal(container, options) {
@@ -452,12 +582,279 @@
     actions[0][0].focus();
   }
 
+  function showModeSelection(container, options) {
+    options = options || {};
+    clear(container);
+    container.classList.add('selection-screen');
+    const header = element('header', undefined, { class: 'selection-header' });
+    header.appendChild(element('h1', 'Escolha o modo de jogo'));
+    container.appendChild(header);
+    const actions = actionContainer();
+    [['treino', 'Treino'], ['duelo', 'Duelo'], ['equipes', 'Equipes']].forEach(function(item) {
+      const button = element('button', item[1], { type: 'button', class: 'btn-action', 'data-mode': item[0] });
+      button.addEventListener('click', function() {
+        (options.onSelectMode || function() {})(item[0]);
+      });
+      actions.appendChild(button);
+    });
+    const settingsButton = element('button', 'Configurações', {
+      type: 'button', class: 'btn-action', 'data-action': 'settings'
+    });
+    settingsButton.addEventListener('click', options.onOpenSettings || function() {});
+    actions.appendChild(settingsButton);
+    container.appendChild(actions);
+    const firstModeButton = actions.querySelector('button[data-mode]');
+    if (firstModeButton) firstModeButton.focus();
+  }
+
+  function showModeSetup(container, options) {
+    options = options || {};
+    const mode = options.mode === 'equipes' ? 'equipes' : 'duelo';
+    const isTeams = mode === 'equipes';
+    const shapes = ['circle', 'square', 'triangle'];
+    const colors = ['#2563eb', '#dc2626', '#16a34a', '#ca8a04', '#9333ea', '#0891b2'];
+    function defaultParticipant(index) {
+      return {
+        name: (isTeams ? 'Equipe ' : 'Jogador ') + (index + 1),
+        shape: shapes[index % shapes.length],
+        color: colors[index % colors.length]
+      };
+    }
+    let participants = [defaultParticipant(0), defaultParticipant(1)];
+    clear(container);
+    container.classList.add('selection-screen');
+    const header = element('header', undefined, { class: 'selection-header' });
+    header.appendChild(element('h1', isTeams ? 'Configurar equipes' : 'Configurar duelo'));
+    container.appendChild(header);
+    const list = element('div', undefined, { class: 'participants' });
+    container.appendChild(list);
+
+    function captureParticipants() {
+      const names = list.querySelectorAll('input[data-participant-name]');
+      const participantShapes = list.querySelectorAll('select[data-participant-shape]');
+      const participantColors = list.querySelectorAll('select[data-participant-color]');
+      participants = Array.prototype.map.call(names, function(input, index) {
+        return {
+          name: input.value,
+          shape: participantShapes[index].value,
+          color: participantColors[index].value
+        };
+      });
+    }
+
+    function renderParticipants() {
+      clear(list);
+      participants.forEach(function(participant, index) {
+        const row = element('div', undefined, { class: 'participant-row' });
+        const input = element('input', undefined, {
+          type: 'text',
+          'data-participant-name': String(index),
+          value: participant.name
+        });
+        const shape = element('select', undefined, {
+          'data-participant-shape': String(index),
+          'aria-label': 'Forma do participante ' + (index + 1)
+        });
+        shapes.forEach(function(value) { shape.appendChild(element('option', value, { value })); });
+        shape.value = participant.shape;
+        const color = element('select', undefined, {
+          'data-participant-color': String(index),
+          'aria-label': 'Cor do participante ' + (index + 1)
+        });
+        colors.forEach(function(value) { color.appendChild(element('option', value, { value })); });
+        color.value = participant.color;
+        let marker = participantMarker({ shape: shape.value, color: color.value });
+        row.appendChild(marker);
+        function refreshMarker() {
+          const replacement = participantMarker({ shape: shape.value, color: color.value });
+          if (typeof row.replaceChild === 'function') row.replaceChild(replacement, marker);
+          else {
+            const markerIndex = row.children.indexOf(marker);
+            if (markerIndex >= 0) row.children[markerIndex] = replacement;
+            replacement.parentNode = row;
+          }
+          marker = replacement;
+        }
+        shape.addEventListener('change', refreshMarker);
+        color.addEventListener('change', refreshMarker);
+        addLabel(row, 'Nome ' + (index + 1), input);
+        addLabel(row, 'Forma ' + (index + 1), shape);
+        addLabel(row, 'Cor ' + (index + 1), color);
+        list.appendChild(row);
+      });
+    }
+
+    renderParticipants();
+    if (isTeams) {
+      const controls = element('div', undefined, { class: 'team-count-controls' });
+      const remove = element('button', 'Remover equipe', {
+        type: 'button', class: 'btn-action', 'data-action': 'remove-participant'
+      });
+      const add = element('button', 'Adicionar equipe', {
+        type: 'button', class: 'btn-action', 'data-action': 'add-participant'
+      });
+      remove.addEventListener('click', function() {
+        if (participants.length > 2) {
+          captureParticipants();
+          participants.pop();
+          renderParticipants();
+        }
+      });
+      add.addEventListener('click', function() {
+        if (participants.length < 6) {
+          captureParticipants();
+          participants.push(defaultParticipant(participants.length));
+          renderParticipants();
+        }
+      });
+      controls.appendChild(remove);
+      controls.appendChild(add);
+      container.appendChild(controls);
+    }
+
+    let signal;
+    if (isTeams) {
+      signal = element('input', undefined, {
+        type: 'checkbox', 'data-signal': 'true', checked: options.requireSignal !== false
+      });
+      addLabel(container, 'Exigir confirmação de sinal', signal);
+    }
+    const projector = element('input', undefined, {
+      type: 'checkbox', 'data-projector-mode': 'true', checked: Boolean(options.projectorMode)
+    });
+    projector.addEventListener('change', function() {
+      (options.onProjectorChange || function() {})(Boolean(projector.checked));
+    });
+    addLabel(container, 'Modo projetor', projector);
+
+    const actions = actionContainer();
+    const back = element('button', 'Voltar', { type: 'button', class: 'btn-action', 'data-action': 'back' });
+    back.addEventListener('click', options.onBack || function() {});
+    const start = element('button', 'Iniciar', {
+      type: 'button', class: 'btn-action btn-primary', 'data-action': 'start'
+    });
+    start.addEventListener('click', function() {
+      const names = list.querySelectorAll('input[data-participant-name]');
+      const participantShapes = list.querySelectorAll('select[data-participant-shape]');
+      const participantColors = list.querySelectorAll('select[data-participant-color]');
+      const participants = Array.prototype.map.call(names, function(input, index) {
+        return {
+          id: (isTeams ? 't' : 'p') + (index + 1),
+          name: input.value || ((isTeams ? 'Equipe ' : 'Jogador ') + (index + 1)),
+          shape: participantShapes[index].value,
+          color: participantColors[index].value
+        };
+      });
+      (options.onStart || function() {})({
+        mode,
+        participants,
+        requireSignal: isTeams ? Boolean(signal.checked) : false,
+        projectorMode: Boolean(projector.checked)
+      });
+    });
+    actions.appendChild(back);
+    actions.appendChild(start);
+    container.appendChild(actions);
+    const firstNameInput = list.querySelector('input[data-participant-name]');
+    if (firstNameInput) firstNameInput.focus();
+  }
+
+  function showSettings(container, options) {
+    options = options || {};
+    clear(container);
+    container.classList.add('selection-screen');
+    const header = element('header', undefined, { class: 'selection-header' });
+    header.appendChild(element('h1', 'Configurações'));
+    container.appendChild(header);
+    const projector = element('input', undefined, {
+      type: 'checkbox', 'data-projector-mode': 'true', checked: Boolean(options.projectorMode)
+    });
+    projector.addEventListener('change', function() {
+      (options.onProjectorChange || function() {})(Boolean(projector.checked));
+    });
+    addLabel(container, 'Modo projetor', projector);
+    const actions = actionContainer();
+    const back = element('button', 'Voltar', { type: 'button', class: 'btn-action', 'data-action': 'back' });
+    back.addEventListener('click', options.onBack || function() {});
+    actions.appendChild(back);
+    container.appendChild(actions);
+    projector.focus();
+  }
+
+  function showCompetitiveResultModal(container, options) {
+    options = options || {};
+    const result = options.result || { scores: {}, winnerIds: [], isTie: false };
+    const participants = options.participants || result.participants || result.players ||
+      Object.keys(result.scores || {}).map(function(id) { return { id, name: id }; });
+    const overlay = element('div', undefined, {
+      class: 'modal-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'competitive-result-title'
+    });
+    const content = element('div', undefined, { class: 'modal-content' });
+    content.appendChild(element('h2', 'Resultado da partida', {
+      id: 'competitive-result-title', class: 'modal-title'
+    }));
+    participants.forEach(function(participant) {
+      const row = element('p', undefined, { class: 'participant-result-row' });
+      row.appendChild(participantMarker(participant));
+      row.appendChild(element('span', participant.name + ': ' + result.scores[participant.id], {
+        class: 'participant-name'
+      }));
+      content.appendChild(row);
+    });
+    if (result.isTie) {
+      content.appendChild(element('p', 'Empate!'));
+    } else {
+      const winnerId = (result.winnerIds || [])[0];
+      const winner = participants.find(function(participant) { return participant.id === winnerId; });
+      content.appendChild(element('p', 'Vencedor: ' + (winner ? winner.name : winnerId || '')));
+    }
+    const actions = actionContainer('modal-actions');
+    const again = element('button', 'Jogar novamente', {
+      type: 'button', class: 'btn-action btn-primary', 'data-action': 'play-again'
+    });
+    const choose = element('button', 'Escolher modo', {
+      type: 'button', class: 'btn-action', 'data-action': 'choose-mode'
+    });
+    again.addEventListener('click', function() {
+      overlay.remove();
+      (options.onPlayAgain || function() {})();
+    });
+    choose.addEventListener('click', function() {
+      overlay.remove();
+      (options.onChooseMode || function() {})();
+    });
+    overlay.addEventListener('keydown', function(event) {
+      if (event.key !== 'Tab') return;
+      const targetIsAction = event.target === again || event.target === choose;
+      if (!targetIsAction) {
+        event.preventDefault();
+        (event.shiftKey ? choose : again).focus();
+      } else if (event.shiftKey && event.target === again) {
+        event.preventDefault();
+        choose.focus();
+      } else if (!event.shiftKey && event.target === choose) {
+        event.preventDefault();
+        again.focus();
+      }
+    });
+    actions.appendChild(again);
+    actions.appendChild(choose);
+    content.appendChild(actions);
+    overlay.appendChild(content);
+    container.appendChild(overlay);
+    again.focus();
+  }
+
   window.DVC_SCREENS = {
     getConceptsByTheme,
     getPlayableLevels,
     showThemeSelection,
     showLevelSelection,
+    showModeSelection,
+    showModeSetup,
+    showSettings,
     createHUD,
-    showVictoryModal
+    showVictoryModal,
+    showCompetitiveResultModal
   };
 })();
