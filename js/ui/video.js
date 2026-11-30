@@ -7,6 +7,7 @@
     const videoSrc = typeof options.videoSrc === 'string' ? options.videoSrc.trim() : '';
     const palavra = options.palavra || '';
     const onReplay = options.onReplay || function() {};
+    const onFallback = options.onFallback || function() {};
     const container = document.createElement('div');
     container.className = 'card-video-wrapper';
 
@@ -39,6 +40,7 @@
       badge.textContent = 'Vídeo pendente';
       placeholder.append(icon, word, badge);
       container.replaceChildren(placeholder);
+      onFallback();
     }
 
     function updateReplayAvailability() {
@@ -65,6 +67,17 @@
 
     function pause() {
       if (!hasFallback && videoEl) videoEl.pause();
+    }
+
+    function setPlaybackRate(rate) {
+      if (!hasFallback && videoEl) {
+        videoEl.defaultPlaybackRate = rate; // load() volta ao padrão; mantém a escolha
+        videoEl.playbackRate = rate;
+      }
+    }
+
+    function hasVideo() {
+      return !hasFallback && !!videoEl;
     }
 
     function replay() {
@@ -134,6 +147,8 @@
       play,
       pause,
       replay,
+      setPlaybackRate,
+      hasVideo,
       setReplayAriaState
     };
   }

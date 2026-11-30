@@ -52,6 +52,8 @@ document.addEventListener('DOMContentLoaded', function() {
   let hud = null;
   let roundTimer = null;
   let roundSeconds = 0;
+  let videoModal = null;
+  let mismatchPausedByModal = false;
   const timerApi = window.DVC_TIMER;
 
   // Modo da partida. Hoje só existe o Treino (sem cronômetro, RF-18).
@@ -96,6 +98,8 @@ document.addEventListener('DOMContentLoaded', function() {
       onStart: seconds => hudCall('showTimer', seconds),
       onTick: remaining => hudCall('setTimerCount', remaining),
       onMilestone: remaining => hudCall('setTimerLevel', remaining),
+      onPause: () => hudCall('pauseTimer'),
+      onResume: remaining => hudCall('resumeTimer', remaining),
       onStop: () => hudCall('hideTimer'),
       onExpire: () => {
         hudCall('hideTimer');
@@ -129,7 +133,17 @@ document.addEventListener('DOMContentLoaded', function() {
     }
   }
 
+  // Fecha o vídeo ampliado sem devolver o foco nem retomar nada (a partida está saindo de cena).
+  function closeVideoModalSilently() {
+    if (!videoModal) return;
+    const modal = videoModal;
+    videoModal = null;
+    mismatchPausedByModal = false;
+    modal.close({ silent: true });
+  }
+
   function clearGameView() {
+    closeVideoModalSilently();
     stopRoundTimer();
     roundTimer = null;
     clearMismatchTimer();
@@ -205,8 +219,50 @@ document.addEventListener('DOMContentLoaded', function() {
     if (hud) hud.setFeedback('', '');
   }
 
+  function isOpenSignCard(cardData) {
+    const state = activeGame.getState();
+    const entry = (state.cards || []).find(item => item.data && item.data.cardId === cardData.cardId);
+    return !!entry && entry.data.tipoFace === 'sinal' && (entry.isFlipped || entry.isMatched);
+  }
+
+  // Ao fechar: o foco já voltou para a carta; retoma o cronômetro e o desvirar automático.
+  function handleVideoModalClosed() {
+    videoModal = null;
+    if (roundTimer) roundTimer.resume();
+    if (mismatchPausedByModal && activeGame && activeGame.getState().status === 'checking') {
+      mismatchTimeout = setTimeout(handleDismissMismatch, settings.revealDelay || 2500);
+    }
+    mismatchPausedByModal = false;
+  }
+
+  // Carta de sinal já virada: abre o vídeo ampliado sem virar carta nem contar tentativa.
+  function openSignModal(cardData) {
+    if (!window.DVC_VIDEO_MODAL) return false;
+    if (videoModal) return true;
+
+    const component = cardComponents.get(cardData.cardId);
+    if (roundTimer) roundTimer.pause();
+    mismatchPausedByModal = mismatchTimeout !== null;
+    clearMismatchTimer();
+
+    videoModal = window.DVC_VIDEO_MODAL.open(modalRoot, {
+      videoSrc: cardData.conceito.video,
+      palavra: cardData.conceito.palavra,
+      playbackRate: settings.playbackRate,
+      projector: !!settings.projector,
+      returnFocusTo: component ? component.element : null,
+      onRateChange: function(rate) {
+        if (store) settings = store.saveSettings({ playbackRate: rate });
+        else settings = Object.assign({}, settings, { playbackRate: rate });
+      },
+      onClose: handleVideoModalClosed
+    });
+    return true;
+  }
+
   function onCardClick(cardData) {
     if (!activeGame) return;
+    if (isOpenSignCard(cardData) && openSignModal(cardData)) return;
 
     const stateBefore = activeGame.getState();
     if (stateBefore.status === 'checking') {
@@ -258,6 +314,7 @@ document.addEventListener('DOMContentLoaded', function() {
       victoryTimeout = setTimeout(function() {
         victoryTimeout = null;
         if (activeGame !== completedGame) return;
+        closeVideoModalSilently();
         window.DVC_SCREENS.showVictoryModal(modalRoot, {
           stars: result.stars,
           attempts: result.attempts,

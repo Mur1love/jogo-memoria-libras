@@ -389,14 +389,23 @@
       if (timerSr) timerSr.textContent = `Restam ${remainingSeconds} segundos.`;
     }
 
+    // Pausa a animação do anel enquanto o vídeo ampliado está aberto.
+    function pauseTimer() {
+      if (timerEl) timerEl.classList.add('is-paused');
+    }
+
+    function resumeTimer() {
+      if (timerEl) timerEl.classList.remove('is-paused');
+    }
+
     function hideTimer() {
       if (!timerEl) return;
-      timerEl.classList.remove('is-warn', 'is-low', 'is-running');
+      timerEl.classList.remove('is-warn', 'is-low', 'is-running', 'is-paused');
       timerEl.hidden = true;
       if (timerSr) timerSr.textContent = '';
     }
 
-    return { updateStats, setFeedback, setHintDisabled, showTimer, setTimerCount, setTimerLevel, hideTimer };
+    return { updateStats, setFeedback, setHintDisabled, showTimer, setTimerCount, setTimerLevel, pauseTimer, resumeTimer, hideTimer };
   }
 
   function showVictoryModal(container, options) {
