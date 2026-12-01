@@ -905,6 +905,11 @@
         class: 'menu-spark menu-spark-' + (index + 1), 'aria-hidden': 'true'
       }));
     });
+    ['menu-bulb-1', 'menu-bulb-2'].forEach(function(name) {
+      figure.appendChild(element('img', undefined, {
+        class: 'menu-bulb ' + name, src: 'assets/ui/lampada.svg', alt: '', 'aria-hidden': 'true'
+      }));
+    });
     figure.appendChild(frame);
     figure.appendChild(element('figcaption', 'O nome do jogo em Libras', {
       class: 'menu-video-caption'
