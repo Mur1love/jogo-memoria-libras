@@ -1453,3 +1453,15 @@ select {
 @media (prefers-reduced-motion: reduce) {
   .video-modal-overlay { animation: none; }
 }
+
+/* Última dica: destaque além da cor (rótulo "Última dica" + borda tracejada) */
+#btn-hint.is-last-hint {
+  border-style: dashed;
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+#btn-hint:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

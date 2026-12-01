@@ -195,6 +195,7 @@ function loadMain(options = {}) {
           updateStats() {},
           setFeedback: message => hudCalls.push(['feedback', message]),
           setHintDisabled() {},
+          setHintsRemaining() {},
           showTimer: seconds => hudCalls.push(['show', seconds]),
           setTimerCount: seconds => hudCalls.push(['count', seconds]),
           setTimerLevel: seconds => hudCalls.push(['level', seconds]),

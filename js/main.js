@@ -26,6 +26,8 @@ document.addEventListener('DOMContentLoaded', function() {
     settings = store.saveSettings({ conceptTheme: currentTheme });
   }
 
+  const MAX_HINTS = 2;
+  let hintsLeft = MAX_HINTS;
   let activeGame = null;
   let competitiveSession = null;
   let cardComponents = new Map();
@@ -495,17 +497,20 @@ document.addEventListener('DOMContentLoaded', function() {
     if (!activeGame) return;
     const pair = activeGame.getHint();
     if (!pair) return;
+    if (hintsLeft <= 0) return;
     if (competitiveSession && !competitiveSession.consumeHint()) return;
+    hintsLeft -= 1;
 
     pair.forEach(card => {
       const component = cardComponents.get(card.cardId);
       if (component) component.setHint(true);
     });
-    if (competitiveSession && hud) {
-      const state = competitiveSession.getState();
-      hud.setHintDisabled(state.hintsRemaining === 0);
+    if (hud) {
+      hud.setHintsRemaining(hintsLeft);
+      const warning = hintsLeft === 1 ? ' Atenção: resta apenas 1 dica.'
+        : hintsLeft === 0 ? ' Suas dicas acabaram.' : '';
+      hud.setFeedback('Observe as cartas iluminadas!' + warning, 'soft', 2500);
     }
-    if (hud) hud.setFeedback('Observe as cartas iluminadas!', 'soft', 2000);
 
     const hintedGame = activeGame;
     const timeout = setTimeout(function() {
@@ -586,6 +591,8 @@ document.addEventListener('DOMContentLoaded', function() {
       };
     }
     hud = window.DVC_SCREENS.createHUD(hudContainer, hudOptions);
+    hintsLeft = MAX_HINTS;
+    if (hud) hud.setHintsRemaining(hintsLeft);
     createRoundTimerForGame(activeGame);
     renderDeck(deck);
   }

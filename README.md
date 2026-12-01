@@ -123,7 +123,7 @@ O vídeo toca em loop e mudo. Enquanto o arquivo não existir, o menu mostra o p
 
 Ao abrir o jogo, escolha um dos três fluxos:
 
-- **Treino:** partida individual para praticar, sem placar competitivo e com dicas ilimitadas.
+- **Treino:** partida individual para praticar, sem placar competitivo e com até 2 dicas por partida (como em todos os modos).
 - **Duelo:** configure dois jogadores com nomes editáveis; um acerto mantém a vez e um par que não combina passa a vez ao outro jogador.
 - **Equipes:** configure de 2 a 6 equipes, com nome, forma e cor; acertos mantêm a vez e erros seguem a ordem circular das equipes.
 

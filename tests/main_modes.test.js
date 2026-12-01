@@ -149,6 +149,7 @@ function createHarness(projectorMode = false) {
         updateStats: (...args) => hud.updates.push(args),
         setFeedback: (...args) => hud.feedback.push(args),
         setHintDisabled: value => hud.hintDisabled.push(value),
+        setHintsRemaining: count => hud.hintDisabled.push(count === 0),
         updateModeState: state => hudCalls.push(state)
       };
       hudRef = hud;
@@ -275,12 +276,13 @@ test('nested_theme_and_level_screens_clear_root_selection_framing', () => {
   assert.equal(competitive.document.app.classList.contains('selection-screen'), false);
 });
 
-test('training_still_starts_and_keeps_unlimited_hints', () => {
+test('training_still_starts_and_limits_hints_to_two', () => {
   const app = createHarness();
   app.start('treino');
   for (let i = 0; i < 4; i += 1) app.hint();
   assert.equal(app.cards.length, 8);
-  assert.deepEqual(app.hud.hintDisabled, []);
+  // começa com 2 restantes, cai para 1 e esgota em 0: nada além disso
+  assert.deepEqual(app.hud.hintDisabled, [false, false, true]);
   assert.equal(app.hud.options.mode, undefined);
 });
 
@@ -358,7 +360,7 @@ test('team_mismatch_timeout_dismisses_without_signal_and_next_flip_requires_sign
   assert.equal(app.cards[1].component.element.classList.contains('is-flipped'), true);
 });
 
-test('competitive_hints_disable_after_three_uses', () => {
+test('competitive_hints_disable_after_two_uses', () => {
   const app = createHarness();
   app.start('duelo', { participants: participants() });
   for (let i = 0; i < 4; i += 1) app.hint();

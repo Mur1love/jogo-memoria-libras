@@ -494,7 +494,8 @@
     hintBtn.appendChild(element('img', undefined, {
       src: 'assets/ui/lampada.svg', alt: '', 'aria-hidden': 'true', class: 'btn-icon'
     }));
-    hintBtn.appendChild(element('span', 'Dica'));
+    const hintLabel = element('span', 'Dica');
+    hintBtn.appendChild(hintLabel);
     const restartBtn = element('button', 'Reiniciar', {
       type: 'button', class: 'btn-action', id: 'btn-restart', 'aria-label': 'Reiniciar partida'
     });
@@ -559,6 +560,17 @@
 
     function setHintDisabled(disabled) {
       hintBtn.disabled = disabled;
+    }
+
+    // Dicas limitadas: mostra quantas restam e avisa quando sobra só uma.
+    function setHintsRemaining(count) {
+      const left = Math.max(0, Number(count) || 0);
+      hintLabel.textContent = left === 1 ? 'Última dica' : 'Dica (' + left + ')';
+      hintBtn.setAttribute('aria-label', left === 0
+        ? 'Dicas esgotadas'
+        : 'Pedir dica de um par. ' + (left === 1 ? 'Resta apenas 1 dica' : 'Restam ' + left + ' dicas'));
+      hintBtn.classList.toggle('is-last-hint', left === 1);
+      hintBtn.disabled = left === 0;
     }
 
     function showTimer(seconds) {
@@ -654,6 +666,7 @@
       updateStats,
       setFeedback,
       setHintDisabled,
+      setHintsRemaining,
       updateModeState,
       showTimer,
       setTimerCount,
@@ -772,7 +785,7 @@
   const MENU_VIDEO_SRC = 'assets/videos/nome-do-jogo.mp4';
 
   const MODE_CARDS = [
-    { id: 'treino', icon: '🎯', titulo: 'Treino', texto: 'Pratique sozinho, com dicas ilimitadas e sem placar.' },
+    { id: 'treino', icon: '🎯', titulo: 'Treino', texto: 'Pratique sozinho, com até 2 dicas por partida e sem placar.' },
     { id: 'duelo', icon: '⚔️', titulo: 'Duelo', texto: 'Dois jogadores se revezam para combinar mais pares.' },
     { id: 'equipes', icon: '👥', titulo: 'Equipes', texto: 'Até seis equipes jogam juntas na tela do projetor.' }
   ];
