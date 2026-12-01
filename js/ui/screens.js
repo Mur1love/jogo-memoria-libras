@@ -790,6 +790,60 @@
     { id: 'equipes', icon: '👥', tag: 'Sala de aula', titulo: 'Equipes', chip: 'Cooperativo', texto: 'Até seis equipes jogam juntas na tela do projetor.' }
   ];
 
+  const HELP_STEPS = [
+    'Escolha um modo: Treino (sozinho), Duelo (2 jogadores) ou Equipes (sala de aula).',
+    'Vire duas cartas por vez. Uma mostra o vídeo do sinal em Libras e a outra mostra a imagem e a palavra.',
+    'Se o sinal combina com a palavra, o par fica marcado e você continua. Se não combinar, tente de novo.',
+    'Encontre todos os pares para terminar a partida. Cada par ajuda a fixar um sinal novo.'
+  ];
+
+  const HELP_FAQ = [
+    { q: 'Como vejo o vídeo maior?', a: 'Clique na carta do sinal depois de virada: o vídeo abre ampliado, e você pode trocar a velocidade.' },
+    { q: 'Quantas dicas eu tenho?', a: 'Cada partida tem 2 dicas, em qualquer modo. O botão avisa quando sobra só uma.' },
+    { q: 'O que é o "Sinalizamos ✔" nas Equipes?', a: 'A equipe sinaliza a carta na frente da turma e confirma. Só depois a carta pode ser virada.' },
+    { q: 'Como funciona o tempo?', a: 'É opcional e fica em Configurações. O tempo vale para a partida inteira e começa ao virar a primeira carta.' },
+    { q: 'Posso mudar o tema das palavras?', a: 'Sim. Depois de escolher o modo, você escolhe o tema e o nível, e o dicionário mostra o que você já aprendeu.' }
+  ];
+
+  function showHelpModal(container) {
+    const previousFocus = typeof document !== 'undefined' ? document.activeElement : null;
+    const overlay = element('div', undefined, {
+      class: 'modal-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'help-title'
+    });
+    const content = element('div', undefined, { class: 'modal-content help-modal' });
+    content.appendChild(element('h2', 'Como jogar', { id: 'help-title', class: 'modal-title' }));
+
+    const steps = element('ol', undefined, { class: 'help-steps' });
+    HELP_STEPS.forEach(function(text) { steps.appendChild(element('li', text)); });
+    content.appendChild(steps);
+
+    content.appendChild(element('h3', 'Dúvidas', { class: 'help-subtitle' }));
+    const faq = element('dl', undefined, { class: 'help-faq' });
+    HELP_FAQ.forEach(function(item) {
+      faq.appendChild(element('dt', item.q));
+      faq.appendChild(element('dd', item.a));
+    });
+    content.appendChild(faq);
+
+    const close = element('button', 'Entendi', {
+      type: 'button', class: 'btn-action btn-primary', 'data-action': 'close-help'
+    });
+    function closeHelp() {
+      overlay.remove();
+      if (previousFocus && typeof previousFocus.focus === 'function') previousFocus.focus();
+    }
+    close.addEventListener('click', closeHelp);
+    overlay.addEventListener('keydown', function(event) {
+      if (event.key === 'Escape') closeHelp();
+    });
+    const actions = element('div', undefined, { class: 'modal-actions' });
+    actions.appendChild(close);
+    content.appendChild(actions);
+    overlay.appendChild(content);
+    container.appendChild(overlay);
+    close.focus();
+  }
+
   function showModeSelection(container, options) {
     options = options || {};
     clear(container);
@@ -807,6 +861,11 @@
 
     // Canto superior direito: acesso às configurações, como no desenho do menu
     const topbar = element('div', undefined, { class: 'menu-topbar' });
+    const helpButton = element('button', '? Como jogar / Dúvidas', {
+      type: 'button', class: 'btn-action menu-top-button', 'data-action': 'help'
+    });
+    helpButton.addEventListener('click', function() { showHelpModal(container); });
+    topbar.appendChild(helpButton);
     const settingsTop = element('button', '⚙ Configurações', {
       type: 'button', class: 'btn-action menu-top-button', 'data-action': 'settings'
     });

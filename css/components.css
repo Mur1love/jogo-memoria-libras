@@ -1628,3 +1628,68 @@ select {
 
 .menu-start:hover { filter: brightness(1.08); }
 .menu-start:active { transform: translateY(3px); box-shadow: 0 2px 0 #0C6E36; }
+
+.menu-topbar { gap: 12px; flex-wrap: wrap; }
+
+/* Modal "Como jogar / Dúvidas" */
+.help-modal {
+  max-width: 640px;
+  max-height: 90vh;
+  overflow-y: auto;
+  text-align: left;
+}
+
+.help-modal .modal-title { text-align: center; margin-bottom: 16px; }
+
+.help-steps {
+  display: grid;
+  gap: 10px;
+  padding-left: 1.4em;
+  font-size: 1.05rem;
+  line-height: 1.45;
+}
+
+.help-subtitle {
+  margin: 22px 0 10px;
+  font-size: 1.2rem;
+  color: var(--accent-ink);
+}
+
+.help-faq dt { margin-top: 12px; font-weight: 800; }
+.help-faq dd { margin: 2px 0 0; font-size: 1rem; opacity: 0.92; }
+.help-modal .modal-actions { margin-top: 22px; }
+
+/* ==========================================================================
+   Tela de computador: aproveita a largura em monitores 1200px ou mais
+   ========================================================================== */
+@media (min-width: 1200px) {
+  .app-container {
+    max-width: 1440px;
+    padding: 24px 40px;
+  }
+
+  .menu-screen-inner {
+    gap: 28px;
+    padding: 28px 56px 40px;
+  }
+
+  .menu-screen .menu-title { font-size: 3.6rem; }
+  .menu-screen .menu-tagline { font-size: 1.25rem; max-width: 60ch; }
+  .menu-screen .menu-video-frame { width: 320px; }
+  .menu-screen .menu-modes { max-width: 1120px; gap: 28px; }
+  .menu-screen .mode-card { min-height: 190px; padding: 28px 24px 18px; }
+  .menu-screen .mode-card-title { font-size: 1.5rem; }
+  .menu-screen .mode-card-text { font-size: 1.05rem; }
+  .menu-start { min-height: 64px; font-size: 1.35rem; min-width: 380px; }
+
+  .selection-screen { max-width: 1100px; margin: 0 auto; }
+  .theme-options { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .dictionary-list { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+
+  .hud { padding: 14px 28px; }
+}
+
+@media (min-width: 1600px) {
+  .app-container { max-width: 1680px; }
+  .menu-screen .menu-video-frame { width: 360px; }
+}
