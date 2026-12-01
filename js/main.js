@@ -91,7 +91,8 @@ document.addEventListener('DOMContentLoaded', function() {
     if (!area || typeof area.getBoundingClientRect !== 'function') return;
     const rect = area.getBoundingClientRect();
     const layout = window.DVC_LAYOUT.chooseBoardLayout(
-      boardEl.children.length, rect.width, rect.height, boardPreferredColumns
+      boardEl.children.length, rect.width, rect.height, boardPreferredColumns,
+      currentMode === 'duelo' || currentMode === 'equipes'
     );
     if (!layout) return;
 
