@@ -17,11 +17,16 @@
 
   function open(container, options) {
     const opts = options || {};
-    const palavra = opts.palavra || '';
-    const returnFocusTo = opts.returnFocusTo || null;
+    const signs = Array.isArray(opts.signs) && opts.signs.length ? opts.signs : null;
+    const reviewing = Boolean(signs);
+    let index = reviewing
+      ? Math.min(Math.max(0, Number(opts.startIndex) || 0), signs.length - 1)
+      : 0;
+    const palavra = reviewing ? signs[index].palavra : (opts.palavra || '');
+    const returnFocusTo = opts.returnFocusTo || (document && document.activeElement) || null;
     const onClose = opts.onClose || function() {};
     const onRateChange = opts.onRateChange || function() {};
-    const dialogName = `Vídeo do sinal: ${palavra}`;
+    const dialogName = reviewing ? 'Resumo dos sinais da partida' : `Vídeo do sinal: ${palavra}`;
     let rate = normalizeRate(opts.playbackRate);
     let closed = false;
 
@@ -63,11 +68,27 @@
 
     let component = null;
     component = window.DVC_VIDEO.create({
-      videoSrc: opts.videoSrc,
-      palavra: palavra,
+      videoSrc: reviewing ? signs[index].video : opts.videoSrc,
+      palavra: reviewing ? signs[index].palavra : palavra,
       onFallback: syncControls
     });
     frame.appendChild(component.element);
+
+    // Resumo dos sinais da partida: um sinal por vez, navegável pelas setas.
+    let prevButton = null;
+    let nextButton = null;
+    let counter = null;
+    let nav = null;
+    if (reviewing) {
+      nav = create('div', 'video-modal-nav');
+      prevButton = createButton('btn-action video-modal-prev', '◀ Anterior', 'Sinal anterior');
+      counter = create('span', 'video-modal-counter');
+      nextButton = createButton('btn-action video-modal-next', 'Próximo ▶', 'Próximo sinal');
+      word.setAttribute('aria-live', 'polite');
+      prevButton.addEventListener('click', function() { showSign(index - 1); });
+      nextButton.addEventListener('click', function() { showSign(index + 1); });
+      nav.append(prevButton, counter, nextButton);
+    }
 
     const rateButtons = RATES.map(function(value) {
       const button = createButton('btn-action video-speed-btn', formatRate(value), `Velocidade ${formatRate(value)}`);
@@ -99,7 +120,10 @@
 
     function focusables() {
       const speedButtons = speedGroup.hidden ? [] : rateButtons.map(entry => entry.button);
-      return [replayButton].concat(speedButtons, [closeButton])
+      const navButtons = reviewing
+        ? [prevButton, nextButton].filter(button => !button.disabled)
+        : [];
+      return [replayButton].concat(speedButtons, [closeButton], navButtons)
         .filter(button => !button.hidden && !button.disabled);
     }
 
@@ -110,18 +134,30 @@
         close();
         return;
       }
+      if (reviewing) {
+        if (event.key === 'ArrowRight') {
+          event.preventDefault();
+          showSign(index + 1);
+          return;
+        }
+        if (event.key === 'ArrowLeft') {
+          event.preventDefault();
+          showSign(index - 1);
+          return;
+        }
+      }
       if (event.key !== 'Tab') return;
 
       const items = focusables();
-      const index = items.indexOf(document.activeElement);
+      const focusIndex = items.indexOf(document.activeElement);
       if (!items.length) {
         event.preventDefault();
         return;
       }
-      if (event.shiftKey && index <= 0) {
+      if (event.shiftKey && focusIndex <= 0) {
         event.preventDefault();
         items[items.length - 1].focus();
-      } else if (!event.shiftKey && (index === -1 || index === items.length - 1)) {
+      } else if (!event.shiftKey && (focusIndex === -1 || focusIndex === items.length - 1)) {
         event.preventDefault();
         items[0].focus();
       }
@@ -139,6 +175,29 @@
       onClose();
     }
 
+    // Troca o sinal exibido: reconstrói o player e mantém a velocidade escolhida.
+    function showSign(nextIndex) {
+      if (!reviewing) return;
+      const target = Math.min(Math.max(0, nextIndex), signs.length - 1);
+      if (target === index) return; // já está nesse sinal: nada a recarregar
+      index = target;
+      if (component) component.pause();
+      frame.replaceChildren();
+      component = window.DVC_VIDEO.create({
+        videoSrc: signs[index].video,
+        palavra: signs[index].palavra,
+        onFallback: syncControls
+      });
+      frame.appendChild(component.element);
+      component.setPlaybackRate(rate);
+      word.textContent = signs[index].palavra;
+      counter.textContent = `${index + 1} de ${signs.length}`;
+      prevButton.disabled = index === 0;
+      nextButton.disabled = index === signs.length - 1;
+      syncControls();
+      component.play();
+    }
+
     replayButton.addEventListener('click', function() { component.replay(); });
     closeButton.addEventListener('click', function() { close(); });
     overlay.addEventListener('click', function(event) {
@@ -147,11 +206,17 @@
     document.addEventListener('keydown', onKeydown, true);
 
     controls.append(replayButton, speedGroup, closeButton);
-    content.append(word, frame, controls);
+    if (nav) content.append(counter ? word : word, frame, controls, nav);
+    else content.append(word, frame, controls);
     overlay.appendChild(content);
     container.appendChild(overlay);
 
     applyRate(rate);
+    if (reviewing) {
+      counter.textContent = `${index + 1} de ${signs.length}`;
+      prevButton.disabled = index === 0;
+      nextButton.disabled = index === signs.length - 1;
+    }
     syncControls();
     component.play();
     frame.focus(); // foco no vídeo (não no botão: um Espaço solto fecharia o modal sem querer)

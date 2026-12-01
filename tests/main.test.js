@@ -94,6 +94,7 @@ function loadMain(options = {}) {
   let victoryModalCount = 0;
   let timeoutModalCount = 0;
   let timeoutModalOptions = null;
+  let victoryModalOptions = null;
   let competitiveResultModalCount = 0;
   let competitiveResultOptions = null;
   const hudCalls = [];
@@ -205,7 +206,10 @@ function loadMain(options = {}) {
           hideTimer: () => hudCalls.push(['hide'])
         };
       },
-      showVictoryModal: () => { victoryModalCount++; },
+      showVictoryModal: (container, modalOptions) => {
+        victoryModalCount++;
+        victoryModalOptions = modalOptions;
+      },
       showTimeoutModal: (container, modalOptions) => {
         timeoutModalCount++;
         timeoutModalOptions = modalOptions;
@@ -351,6 +355,7 @@ function loadMain(options = {}) {
     get settingsOptions() { return settingsOptions; },
     get hudCalls() { return hudCalls; },
     get victoryModalCount() { return victoryModalCount; },
+    get victoryModalOptions() { return victoryModalOptions; },
     get timeoutModalCount() { return timeoutModalCount; },
     get timeoutModalOptions() { return timeoutModalOptions; },
     get competitiveResultModalCount() { return competitiveResultModalCount; },
@@ -464,6 +469,66 @@ test('a contagem da rodada não para nem reinicia a cada par', () => {
     assert.equal(app.hudCalls.filter(([action]) => action === 'show').length, 1, `${mode}: o cronômetro não pode ser exibido de novo`);
     assert.equal(app.timerDelays.filter(delay => delay === 15000).length, 1, `${mode}: só pode existir um prazo agendado`);
   }
+});
+
+test('o resumo de fim de partida lista os sinais que foram vistos', () => {
+  const app = loadMain({ timeLimit: 0 });
+  app.beginGame('computacao', 1, 'treino');
+  app.finishGame();
+  app.runPendingTimers();
+
+  const sinais = app.victoryModalOptions.signs;
+  assert.ok(Array.isArray(sinais) && sinais.length > 0, 'O resumo precisa da lista de sinais vistos');
+  assert.deepEqual(
+    Array.from(sinais.map(sinal => sinal.id)).sort(),
+    ['concept-0', 'concept-1', 'concept-2', 'concept-3'],
+    'Todos os conceitos da partida aparecem no resumo'
+  );
+  sinais.forEach(sinal => {
+    assert.ok(sinal.id, 'Cada sinal precisa do conceito');
+    assert.ok(sinal.palavra, 'Cada sinal precisa da palavra');
+  });
+});
+
+test('clicar em Ver os sinais abre o resumo no modal grande', () => {
+  const app = loadMain({ timeLimit: 0 });
+  app.beginGame('computacao', 1, 'treino');
+  app.finishGame();
+  app.runPendingTimers();
+
+  assert.equal(app.modalOpens.length, 0, 'Nenhum modal antes de pedir o resumo');
+  app.victoryModalOptions.onReviewSigns();
+
+  assert.equal(app.modalOpens.length, 1);
+  const options = app.modalOpens[0].options;
+  assert.equal(options.signs.length, 4, 'O resumo traz os sinais da partida');
+  assert.equal(options.signs[0].palavra, 'CONCEITO 0');
+});
+
+test('uma partida encerrada pelo tempo resume só os sinais vistos até ali', () => {
+  const app = loadMain({ timeLimit: 15 });
+  app.beginGame('computacao', 1, 'treino');
+  app.clickCard(0);
+  app.runTimerWithDelay(15000);
+  app.runPendingTimers();
+
+  const sinais = Array.from(app.timeoutModalOptions.signs);
+  assert.equal(sinais.length, 1, 'Só o sinal da carta que foi virada');
+  assert.equal(sinais[0].id, 'concept-0');
+});
+
+test('começar de novo esquece os sinais da partida anterior', () => {
+  const app = loadMain({ timeLimit: 0 });
+  app.beginGame('computacao', 1, 'treino');
+  app.finishGame();
+  app.runPendingTimers();
+
+  app.victoryModalOptions.onPlayAgain();
+  app.clickCard(0);
+  app.victoryModalOptions.onReviewSigns();
+
+  const sinais = Array.from(app.modalOpens[0].options.signs);
+  assert.equal(sinais.length, 1, 'A lista recomeça do zero com a nova partida');
 });
 
 test('o fim do tempo avisa de forma tátil, já que o jogo não emite som', () => {

@@ -29,6 +29,7 @@ class FakeElement {
   addEventListener(name, callback) { this.listeners[name] = callback; }
   appendChild(element) { element.parent = this; this.children.push(element); return element; }
   append(...elements) { elements.forEach(element => this.appendChild(element)); }
+  replaceChildren(...elements) { this.children = elements; }
   remove() {
     if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this);
     this.parent = null;
@@ -38,7 +39,7 @@ class FakeElement {
 }
 
 function setup(options = {}) {
-  const calls = { play: 0, pause: 0, replay: 0, rates: [], created: null };
+  const calls = { play: 0, pause: 0, replay: 0, rates: [], created: null, createdAll: [] };
   let fallbackCallback = null;
   let videoAvailable = Boolean(options.videoSrc !== undefined ? options.videoSrc : 'assets/videos/senha.mp4');
 
@@ -68,6 +69,7 @@ function setup(options = {}) {
     DVC_VIDEO: {
       create(createOptions) {
         calls.created = createOptions;
+        calls.createdAll.push(createOptions);
         fallbackCallback = createOptions.onFallback;
         const component = {
           element: new FakeElement('div', document),
@@ -101,14 +103,16 @@ function setup(options = {}) {
 
   const overlay = container.children[0];
   const content = overlay ? overlay.children[0] : null;
-  const [word, frame, controls] = content ? content.children : [];
+  const [word, frame, controls, nav] = content ? content.children : [];
   const [replayButton, speedGroup, closeButton] = controls ? controls.children : [];
+  const [prevButton, counter, nextButton] = nav ? nav.children : [];
 
   return {
     api: window.DVC_VIDEO_MODAL,
     document, container, opener, modal, calls, events,
     overlay, content, word, frame, controls, replayButton, speedGroup, closeButton,
     rateButtons: speedGroup ? speedGroup.children : [],
+    nav, prevButton, counter, nextButton,
     removeVideo() { videoAvailable = false; fallbackCallback(); }
   };
 }
@@ -255,4 +259,98 @@ test('modo projetor usa a classe de moldura maior', () => {
 test('o modal não usa áudio', () => {
   const source = fs.readFileSync('js/ui/videomodal.js', 'utf8');
   assert.ok(!/new Audio|AudioContext|\.muted\s*=\s*false/.test(source));
+});
+
+const SINAIS = [
+  { palavra: 'ALGORITMO', video: 'assets/videos/algoritmo.mp4' },
+  { palavra: 'SENHA', video: 'assets/videos/senha.mp4' },
+  { palavra: 'REDE', video: 'assets/videos/rede.mp4' }
+];
+
+test('o resumo dos sinais abre mostrando o primeiro sinal tocando', () => {
+  const t = setup({ signs: SINAIS });
+
+  assert.equal(t.overlay.attributes['aria-label'], 'Resumo dos sinais da partida');
+  assert.equal(t.word.textContent, 'ALGORITMO');
+  assert.equal(t.counter.textContent, '1 de 3');
+  assert.equal(t.prevButton.disabled, true, 'Não há sinal antes do primeiro');
+  assert.equal(t.nextButton.disabled, false);
+  assert.equal(t.calls.created.palavra, 'ALGORITMO');
+  assert.equal(t.calls.created.videoSrc, 'assets/videos/algoritmo.mp4');
+  assert.equal(t.calls.play, 1, 'O primeiro sinal toca ao abrir');
+});
+
+test('a seta para a direita mostra e toca o vídeo do próximo sinal', () => {
+  const t = setup({ signs: SINAIS });
+
+  t.document.pressKey('ArrowRight');
+
+  assert.equal(t.word.textContent, 'SENHA');
+  assert.equal(t.counter.textContent, '2 de 3');
+  assert.equal(t.calls.created.palavra, 'SENHA');
+  assert.equal(t.calls.created.videoSrc, 'assets/videos/senha.mp4');
+  assert.equal(t.prevButton.disabled, false);
+  assert.equal(t.nextButton.disabled, false);
+  assert.equal(t.modal.isOpen(), true, 'A navegação não fecha o modal');
+});
+
+test('a seta para a esquerda volta ao sinal anterior', () => {
+  const t = setup({ signs: SINAIS });
+  t.document.pressKey('ArrowRight');
+
+  t.document.pressKey('ArrowLeft');
+
+  assert.equal(t.word.textContent, 'ALGORITMO');
+  assert.equal(t.counter.textContent, '1 de 3');
+  assert.equal(t.prevButton.disabled, true);
+});
+
+test('na última página a seta para a direita não avança', () => {
+  const t = setup({ signs: SINAIS });
+  t.document.pressKey('ArrowRight');
+  t.document.pressKey('ArrowRight');
+  assert.equal(t.word.textContent, 'REDE');
+
+  const antes = t.calls.createdAll.length;
+  t.document.pressKey('ArrowRight');
+
+  assert.equal(t.nextButton.disabled, true, 'Não há sinal depois do último');
+  assert.equal(t.calls.createdAll.length, antes, 'O vídeo não é recarregado');
+  assert.equal(t.word.textContent, 'REDE');
+});
+
+test('os botões Anterior e Próximo navegam como as setas', () => {
+  const t = setup({ signs: SINAIS });
+
+  t.nextButton.click();
+  assert.equal(t.word.textContent, 'SENHA');
+  t.prevButton.click();
+  assert.equal(t.word.textContent, 'ALGORITMO');
+});
+
+test('Esc fecha o resumo e devolve o foco ao botão que abriu', () => {
+  const t = setup({ signs: SINAIS });
+
+  t.document.pressKey('Escape');
+
+  assert.equal(t.container.children.length, 0);
+  assert.equal(t.document.activeElement, t.opener);
+  assert.equal(t.events.closed, 1);
+  assert.equal(t.calls.pause > 0, true);
+});
+
+test('o resumo com um só sinal mostra 1 de 1 com as duas setas desabilitadas', () => {
+  const t = setup({ signs: [SINAIS[0]] });
+
+  assert.equal(t.counter.textContent, '1 de 1');
+  assert.equal(t.prevButton.disabled, true);
+  assert.equal(t.nextButton.disabled, true);
+});
+
+test('abrir sem lista de sinais continua sendo o vídeo de uma carta', () => {
+  const t = setup();
+
+  assert.equal(t.overlay.attributes['aria-label'], 'Vídeo do sinal: SENHA');
+  assert.equal(t.nav, undefined, 'Não há navegação fora do resumo');
+  assert.equal(t.counter, undefined);
 });

@@ -60,10 +60,11 @@ class FakeElement {
     let match;
     while ((match = tagPattern.exec(this._innerHTML)) !== null) {
       const child = new FakeElement(match[1]);
-      const id = /id="([^"]*)"/.exec(match[2]);
-      if (id) child.setAttribute('id', id[1]);
-      const className = /class="([^"]*)"/.exec(match[2]);
-      if (className) child.setAttribute('class', className[1]);
+      const attrPattern = /([a-z-]+)="([^"]*)"/gi;
+      let attr;
+      while ((attr = attrPattern.exec(match[2])) !== null) {
+        child.setAttribute(attr[1], attr[2]);
+      }
       this.appendChild(child);
     }
   }
@@ -247,7 +248,51 @@ test('os selects de forma e cor mostram rótulos legíveis em vez de valores int
   assert.equal(colorSelect.querySelectorAll('option')[0].value, '#2563eb');
 });
 
-test('o modal de fim do tempo mostra os pares encontrados e oferece sair da partida', () => {
+test('o fim de jogo oferece revisar os sinais vistos da partida', () => {
+  const screens = loadScreens();
+  const container = new FakeElement();
+  let revisou = 0;
+
+  screens.showVictoryModal(container, { onReviewSigns: () => { revisou++; } });
+
+  const botao = container.querySelector('#btn-victory-review');
+  assert.ok(botao, 'O modal de vitória precisa do botão de revisão dos sinais');
+  assert.equal(botao.getAttribute('data-action'), 'review-signs');
+
+  botao.click();
+  assert.equal(revisou, 1);
+  assert.ok(!container.querySelector('#btn-victory-review'), 'Abrir o resumo fecha o menu de fim de jogo');
+});
+
+test('os três menus de fim de jogo oferecem a revisão dos sinais', () => {
+  const screens = loadScreens();
+
+  const vitoria = new FakeElement();
+  screens.showVictoryModal(vitoria, { onReviewSigns: () => {} });
+  assert.ok(vitoria.querySelector('#btn-victory-review'));
+
+  const fimTempo = new FakeElement();
+  screens.showTimeoutModal(fimTempo, { onReviewSigns: () => {} });
+  assert.ok(fimTempo.querySelector('#btn-timeout-review'));
+
+  const competitivo = new FakeElement();
+  screens.showCompetitiveResultModal(competitivo, {
+    result: { scores: {}, winnerIds: [], isTie: true },
+    onReviewSigns: () => {}
+  });
+  assert.ok(competitivo.querySelector('#btn-competitive-review'));
+});
+
+test('sem sinais vistos o botão de revisão não aparece', () => {
+  const screens = loadScreens();
+  const container = new FakeElement();
+
+  screens.showVictoryModal(container, {});
+
+  assert.equal(container.querySelector('#btn-victory-review'), null);
+});
+
+test('o resumo dos sinais abre mostrando o primeiro sinal tocando', () => {
   const screens = loadScreens();
   const container = new FakeElement();
   const clicked = [];

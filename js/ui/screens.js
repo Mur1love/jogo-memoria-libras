@@ -700,6 +700,7 @@
         </div>
         <div class="modal-actions modal-actions-stack">
           <button type="button" class="btn-action btn-primary" id="btn-play-again">Jogar novamente</button>
+          ${options.onReviewSigns ? '<button type="button" class="btn-action" id="btn-victory-review" data-action="review-signs">Ver os sinais da partida</button>' : ''}
           <button type="button" class="btn-action" id="btn-victory-level">Escolher nível</button>
           <button type="button" class="btn-action" id="btn-victory-theme">Trocar tema</button>
         </div>
@@ -708,9 +709,10 @@
 
     const actions = [
       [overlay.querySelector('#btn-play-again'), onPlayAgain],
+      [overlay.querySelector('#btn-victory-review'), options.onReviewSigns],
       [overlay.querySelector('#btn-victory-level'), onChangeLevel],
       [overlay.querySelector('#btn-victory-theme'), onChangeTheme]
-    ];
+    ].filter(entry => entry[0] && typeof entry[1] === 'function');
     actions.forEach(([button, callback]) => {
       button.addEventListener('click', function() {
         overlay.remove();
@@ -754,6 +756,11 @@
     const playAgain = element('button', 'Jogar novamente', {
       type: 'button', class: 'btn-action btn-primary', id: 'btn-timeout-play-again'
     });
+    const review = options.onReviewSigns
+      ? element('button', 'Ver os sinais da partida', {
+        type: 'button', class: 'btn-action', id: 'btn-timeout-review', 'data-action': 'review-signs'
+      })
+      : null;
     const level = element('button', 'Escolher nível', {
       type: 'button', class: 'btn-action', id: 'btn-timeout-level'
     });
@@ -764,6 +771,12 @@
       overlay.remove();
       onPlayAgain();
     });
+    if (review) {
+      review.addEventListener('click', function() {
+        overlay.remove();
+        options.onReviewSigns();
+      });
+    }
     level.addEventListener('click', function() {
       overlay.remove();
       onChangeLevel();
@@ -773,6 +786,7 @@
       onChangeTheme();
     });
     actions.appendChild(playAgain);
+    if (review) actions.appendChild(review);
     actions.appendChild(level);
     actions.appendChild(theme);
     content.appendChild(actions);
@@ -1181,6 +1195,11 @@
     const again = element('button', 'Jogar novamente', {
       type: 'button', class: 'btn-action btn-primary', 'data-action': 'play-again'
     });
+    const review = options.onReviewSigns
+      ? element('button', 'Ver os sinais da partida', {
+        type: 'button', class: 'btn-action', id: 'btn-competitive-review', 'data-action': 'review-signs'
+      })
+      : null;
     const choose = element('button', 'Escolher modo', {
       type: 'button', class: 'btn-action', 'data-action': 'choose-mode'
     });
@@ -1188,25 +1207,38 @@
       overlay.remove();
       (options.onPlayAgain || function() {})();
     });
+    if (review) {
+      review.addEventListener('click', function() {
+        overlay.remove();
+        (options.onReviewSigns || function() {})();
+      });
+    }
     choose.addEventListener('click', function() {
       overlay.remove();
       (options.onChooseMode || function() {})();
     });
+
+    // Foco preso entre os botões de ação, quantos forem.
+    const actionButtons = review ? [again, review, choose] : [again, choose];
     overlay.addEventListener('keydown', function(event) {
       if (event.key !== 'Tab') return;
-      const targetIsAction = event.target === again || event.target === choose;
-      if (!targetIsAction) {
+      const items = actionButtons;
+      const focusIndex = items.indexOf(document.activeElement);
+      if (focusIndex === -1) {
         event.preventDefault();
-        (event.shiftKey ? choose : again).focus();
-      } else if (event.shiftKey && event.target === again) {
+        (event.shiftKey ? items[items.length - 1] : items[0]).focus();
+        return;
+      }
+      if (event.shiftKey && focusIndex === 0) {
         event.preventDefault();
-        choose.focus();
-      } else if (!event.shiftKey && event.target === choose) {
+        items[items.length - 1].focus();
+      } else if (!event.shiftKey && focusIndex === items.length - 1) {
         event.preventDefault();
-        again.focus();
+        items[0].focus();
       }
     });
     actions.appendChild(again);
+    if (review) actions.appendChild(review);
     actions.appendChild(choose);
     content.appendChild(actions);
     overlay.appendChild(content);

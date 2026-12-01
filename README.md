@@ -107,6 +107,20 @@ O vídeo toca em loop e mudo. Enquanto o arquivo não existir, o menu mostra o p
 
 ---
 
+## 🔁 Resumo dos sinais da partida
+
+No menu de fim de partida (vitória, tempo esgotado ou resultado competitivo) há o botão **"Ver os sinais da partida"**: ele abre a **visualização grande** de vídeo já existente, mostrando **um sinal por vez** — na ordem em que os sinais apareceram na partida.
+
+- **Seta para a direita (→)** mostra e toca o vídeo do **próximo** sinal; **seta para a esquerda (←)** volta ao anterior.
+- Também funcionam os botões **◀ Anterior** / **Próximo ▶**, e o contador mostra a posição ("3 de 8").
+- Os controles de **Replay** e **velocidade** (0,5×, 0,75×, 1×) continuam disponíveis em cada sinal.
+- "Fechar" (ou Esc) devolve ao menu de fim de partida, no botão que abriu o resumo.
+- Sem vídeo para um sinal, o modal mostra o placeholder — o jogo não quebra.
+
+O resumo lista apenas os **sinais que foram vistos** naquela partida (os conceitos cujas cartas foram viradas), então começa de novo a cada partida.
+
+---
+
 ## ♿ Acessibilidade e Controles de Teclado (WCAG 2.1 AA)
 
 - **Zero Áudio (RA-01):** Nenhum som é emitido pelo jogo, garantindo igualdade de experiência e adequação a pessoas surdas.

@@ -49,6 +49,7 @@ document.addEventListener('DOMContentLoaded', function() {
   let boardColumns = 4;
   let boardPreferredColumns = 4;
   let layoutFrame = null;
+  let seenSigns = []; // conceitos vistos na partida, na ordem em que apareceram
 
   // Reforço visual e tátil do tempo acabando (RA-01: nenhum som é emitido).
   function vibrate(pattern) {
@@ -316,17 +317,33 @@ document.addEventListener('DOMContentLoaded', function() {
   function finishTrainingGame(completedGame, result) {
     clearVictoryTimer();
     const completedResult = { stars: result.stars, attempts: result.attempts };
+    const completedSigns = seenSigns.slice();
     victoryTimeout = setTimeout(function() {
       victoryTimeout = null;
       if (activeGame !== completedGame) return;
       window.DVC_SCREENS.showVictoryModal(modalRoot, {
         stars: completedResult.stars,
         attempts: completedResult.attempts,
+        signs: completedSigns,
         onPlayAgain: startNewGame,
         onChangeLevel: showLevelSelection,
-        onChangeTheme: showThemeSelection
+        onChangeTheme: showThemeSelection,
+        onReviewSigns: openSignReview
       });
     }, 700);
+  }
+
+  // Resumo dos sinais vistos na partida: um sinal por vez no vídeo ampliado.
+  function openSignReview() {
+    if (!window.DVC_VIDEO_MODAL || !seenSigns.length) return;
+    window.DVC_VIDEO_MODAL.open(modalRoot, {
+      signs: seenSigns.slice(),
+      playbackRate: settings.playbackRate,
+      onRateChange: function(rate) {
+        if (store) settings = store.saveSettings({ playbackRate: rate });
+        else settings = Object.assign({}, settings, { playbackRate: rate });
+      }
+    });
   }
 
   // Fim do tempo: a partida encerrou sem completar todos os pares (RF-22).
@@ -337,6 +354,7 @@ document.addEventListener('DOMContentLoaded', function() {
       totalPairs: summary ? summary.totalPairs : 0,
       attempts: summary ? summary.attempts : 0
     };
+    const completedSigns = seenSigns.slice();
     victoryTimeout = setTimeout(function() {
       victoryTimeout = null;
       if (activeGame !== completedGame) return;
@@ -344,11 +362,19 @@ document.addEventListener('DOMContentLoaded', function() {
         matchedPairs: completedSummary.matchedPairs,
         totalPairs: completedSummary.totalPairs,
         attempts: completedSummary.attempts,
+        signs: completedSigns,
         onPlayAgain: startNewGame,
         onChangeLevel: showLevelSelection,
-        onChangeTheme: showThemeSelection
+        onChangeTheme: showThemeSelection,
+        onReviewSigns: openSignReview
       });
     }, 700);
+  }
+
+  function registrarSinalVisto(conceito) {
+    if (!conceito || !conceito.id) return;
+    if (seenSigns.some(item => item.id === conceito.id)) return;
+    seenSigns.push(conceito);
   }
 
   function finishCompetitiveGame(completedGame, completedSession, options) {
@@ -363,8 +389,10 @@ document.addEventListener('DOMContentLoaded', function() {
         result: completedResult,
         participants: completedParticipants,
         timedOut,
+        signs: seenSigns.slice(),
         onPlayAgain: startNewGame,
-        onChooseMode: showModeSelection
+        onChooseMode: showModeSelection,
+        onReviewSigns: openSignReview
       });
     }, 700);
   }
@@ -441,6 +469,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const result = activeGame.flipCard(cardData.cardId);
     if (result.status === 'ignored') return;
+
+    registrarSinalVisto(cardData.conceito);
 
     // O tempo é o prazo da partida inteira: começa na primeira virada e não reinicia.
     if (roundTimer && !roundTimer.isRunning()) {
@@ -538,6 +568,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   function startNewGame() {
     clearGameView();
+    seenSigns = []; // uma nova partida começa a lista de sinais vistos do zero
     const isCompetitive = currentMode === 'duelo' || currentMode === 'equipes';
     if (isCompetitive && !competitiveConfig) {
       showModeSelection();
