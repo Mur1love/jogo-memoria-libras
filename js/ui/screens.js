@@ -39,8 +39,13 @@
 
     const title = document.createElement('h2');
     title.id = 'dictionary-title';
-    title.textContent = `Dicionário — ${theme ? theme.nome : 'Tema'}`;
+    title.textContent = `Dicionário: ${theme ? theme.nome : 'Tema'}`;
     panel.appendChild(title);
+
+    const legend = document.createElement('p');
+    legend.className = 'dictionary-legend';
+    legend.textContent = 'Palavra em verde: você já aprendeu e reconheceu esse sinal em Libras.';
+    panel.appendChild(legend);
 
     const list = document.createElement('ul');
     list.className = 'dictionary-list';
@@ -49,10 +54,22 @@
 
     getConceptsByTheme(concepts, theme && theme.id).forEach(concept => {
       const item = document.createElement('li');
-      const status = mastered.includes(concept.id)
-        ? 'Dominado'
-        : discovered.includes(concept.id) ? 'Descoberto' : 'Ainda não descoberto';
-      item.textContent = `${concept.palavra} — ${status}`;
+      const learned = mastered.includes(concept.id) || discovered.includes(concept.id);
+      const state = learned
+        ? { key: 'aprendida', icon: '✓', label: 'Já aprendida' }
+        : { key: 'novo', icon: '', label: 'Ainda não aprendida' };
+      item.className = `dictionary-item is-${state.key}`;
+      const word = document.createElement('span');
+      word.className = 'dictionary-word';
+      word.textContent = concept.palavra;
+      const badge = document.createElement('span');
+      badge.className = 'dictionary-badge';
+      badge.setAttribute('aria-hidden', 'true');
+      badge.textContent = state.icon;
+      const hidden = document.createElement('span');
+      hidden.className = 'sr-only';
+      hidden.textContent = `, ${state.label}`;
+      item.append(word, badge, hidden);
       list.appendChild(item);
     });
 
@@ -256,7 +273,7 @@
     const changeThemeButton = container.querySelector('#change-theme');
     const startButton = container.querySelector('#start-level');
     const levelButtons = [];
-    subtitle.textContent = `${theme.nome} — ${getConceptsByTheme(concepts, theme.id).length} conceitos`;
+    subtitle.textContent = `${theme.nome} · ${getConceptsByTheme(concepts, theme.id).length} conceitos`;
 
     function updateSelectedLevel(level, shouldNotify) {
       if (!level) return;
@@ -417,7 +434,7 @@
     });
     const title = element('div', undefined, { class: 'hud-title' });
     title.appendChild(element('span', '🎬', { 'aria-hidden': 'true' }));
-    title.appendChild(element('span', 'Dicionário Vivo — ' + (options.themeName || 'Computação') + ' · Nível ' +
+    title.appendChild(element('span', 'Dicionário Vivo · ' + (options.themeName || 'Computação') + ' · Nível ' +
       (options.level || 1) + ': ' + (options.levelName || 'Conhecer')));
     header.appendChild(title);
 

@@ -783,31 +783,65 @@ select {
 
 .dictionary-panel {
   margin-top: 24px;
-  padding: 18px;
+  padding: 24px;
   color: var(--ink);
   background: var(--surface);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
+  border: 3px solid var(--accent);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
 }
 
 .dictionary-panel h2 {
-  margin-bottom: 12px;
-  font-size: 1.25rem;
+  margin-bottom: 16px;
+  font-size: 1.5rem;
+  letter-spacing: 0.02em;
 }
 
 .dictionary-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 8px 16px;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
   list-style: none;
+  padding: 0;
 }
 
-.dictionary-list li {
-  padding: 8px 10px;
+.dictionary-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 14px;
   background: #F1F5F9;
-  border-radius: 6px;
-  font-size: 0.95rem;
-  font-weight: 600;
+  border: 2px solid #CBD5E1;
+  border-radius: var(--radius-sm);
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
 }
+
+.dictionary-badge {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  font-size: 1rem;
+}
+
+.dictionary-legend {
+  margin-bottom: 16px;
+  font-size: 1rem;
+  color: #334155;
+}
+
+.dictionary-item.is-novo .dictionary-badge { visibility: hidden; }
+.dictionary-item.is-aprendida { background: #E3F4EA; border-color: #1F7A45; color: #1F7A45; }
+.dictionary-item.is-aprendida .dictionary-word { color: var(--ink); }
+.dictionary-item.is-aprendida .dictionary-badge { background: #1F7A45; color: #FFF; }
 
 .selection-actions {
   display: flex;
