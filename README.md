@@ -65,13 +65,31 @@ Os vídeos dos sinais devem ser inseridos na pasta `assets/videos/` no formato `
 ### 🛡️ Fallback Automático (Resiliência)
 Se algum vídeo ainda não tiver sido colocado na pasta, o jogo **não quebra**: a carta exibe um placeholder com ícone de mãos, a palavra do conceito e o selo visual *"Vídeo pendente"*. O botão de replay só aparece quando há um vídeo carregável.
 
-## 🗂️ Temas e pacote piloto Escola
+## 🗂️ Temas — 16 conceitos cada
 
-Ao abrir o jogo, escolha **Computação** ou **Escola** antes de selecionar um nível. O tema escolhido fica salvo em `dvc.v1.settings`; é possível voltar aos temas ou níveis durante o jogo. O dicionário e as cartas mostram somente conceitos do tema ativo. Descobertas/domínio são globais, enquanto estrelas e tentativas ficam separadas por tema e nível.
+Cada tema tem um **banco de 16 conceitos**; a partida sorteia 8 deles (6 no Nível 1) para variar o tabuleiro a cada vez. O tema escolhido fica salvo em `dvc.v1.settings`; é possível voltar aos temas, aos níveis ou ao menu durante o jogo.
 
-O pacote **Escola** tem seis conceitos (`CADEIRA`, `MESA`, `LIVRO`, `QUADRO`, `MOCHILA` e `CANETA`) e ilustrações SVG originais em `assets/img/`. Os vídeos ainda não foram incluídos: os caminhos em `assets/videos/` são destinos reservados e o placeholder é usado até a mídia existir.
+**Computação (16):** ALGORITMO, PROGRAMA, ARQUIVO, SENHA, INTERNET, REDE, COMPUTADOR, BUG, DADOS, NUVEM, SITE, E-MAIL, VÍRUS, BACKUP, TECLADO, TELA — lista-alvo e reserva do PRD (seção 6.2).
 
-**Validação pendente:** fonte e licença de cada sinal precisam ser confirmadas e cada sinal precisa ser revisado por uma pessoa fluente em Libras. Esses campos estão marcados como `[VALIDAR]`/vazios em `js/data/conceitos.js`; nenhum sinal, vídeo ou atribuição foi inventado. Não publique vídeos sem essa confirmação e a licença correspondente.
+**Escola (16):** CADEIRA, MESA, LIVRO, QUADRO, MOCHILA, CANETA, LÁPIS, BORRACHA, TESOURA, CADERNO, PAPEL, AULA, DIRETOR, RELÓGIO, PROFESSOR, BIBLIOTECA.
+
+O dicionário e as cartas mostram somente conceitos do tema ativo. Descobertas/domínio são globais, enquanto estrelas e tentativas ficam separadas por tema e nível.
+
+Os vídeos dos novos conceitos são destinos reservados em `assets/videos/` (ex.: `assets/videos/dados.mp4`) e o placeholder é usado até a mídia existir. As ilustrações SVG de todos os conceitos já estão em `assets/img/`.
+
+**Validação pendente:** fonte e licença de cada sinal precisam ser confirmadas e cada sinal precisa ser revisado por uma pessoa fluente em Libras. Os campos estão marcados como `[VALIDAR]`/vazios em `js/data/conceitos.js`; nenhum sinal, vídeo ou atribuição foi inventado. Não publique vídeos sem essa confirmação e a licença correspondente.
+
+---
+
+## 🖼️ Menu inicial e vídeo do nome do jogo
+
+O menu inicial é a capa do jogo: título, formas geométricas decorativas, os três modos em cartas e um **espaço reservado para o vídeo que traduz o nome do jogo em Libras**. Basta colocar o arquivo em:
+
+```
+assets/videos/nome-do-jogo.mp4
+```
+
+O vídeo toca em loop e mudo. Enquanto o arquivo não existir, o menu mostra o placeholder com as mãos, "MEMÓRIA EM LIBRAS" e o selo *"Vídeo pendente"* — o mesmo fallback usado nas cartas.
 
 ---
 
@@ -112,6 +130,24 @@ Ao abrir o jogo, escolha um dos três fluxos:
 Nos modos competitivos, **Dica** pode ser usada no máximo três vezes por partida. Em **Equipes**, a confirmação de sinalização é exigida por padrão: a equipe deve pressionar **Sinalizamos ✔** antes de cada virada; a regra pode ser desligada na configuração do modo.
 
 O **Modo projetor** fica disponível em Configurações e na configuração de Equipes. Ele persiste localmente, aplica-se sem recarregar a página e amplia a apresentação para uso a distância, mantendo visíveis o tabuleiro, o turno, o placar, a sinalização ativa, os controles e a navegação por teclado. A identidade de cada participante combina forma geométrica e cor, sem depender apenas de cor.
+
+## 🖥️ Tabuleiro que preenche a tela
+
+A partida acontece **sem rolagem de página**: `js/core/layout.js` mede a área disponível e escolhe a grade que melhor a aproveita — sempre com divisão exata de linhas, sem buraco no fim, e com a maior carta possível.
+
+- Nível 2 (16 cartas) em uma tela 1366×768 vira **8 colunas × 2 linhas** com cartas de ~155 px; o Nível 1 (12 cartas) vira **6 × 2** com cartas de ~210 px.
+- Em telas estreitas a grade volta para menos colunas, mantendo a carta legível.
+- O placar dos modos competitivos vira uma **fileira de etiquetas compactas** dentro do HUD (marcador, nome e pontos de cada equipe, com a vez destacada) — não são mais barras empilhadas acima das cartas.
+- O aviso ("Par encontrado!", "Quase! Tente de novo.") aparece como um **aviso flutuante** na base da tela, sem empurrar o tabuleiro.
+
+## ⏱️ Tempo por rodada (anel regressivo, sem som)
+
+O cronômetro é opcional e fica **desligado por padrão**. Ele é escolhido com um **slider de 0 a 1min 30** (passos de 5 s), disponível na tela de escolha de nível e em **Configurações**, e vale para **todos os modos** (Treino, Duelo e Equipes).
+
+- O tempo é o **prazo da partida inteira**: a contagem começa na primeira carta virada e não reinicia a cada par.
+- O anel regressivo e os segundos restantes ficam visíveis no HUD desde o início da rodada.
+- Quando o tempo acaba, a partida **termina**: a carta que estava aberta volta para baixo e aparece o resultado com os pares encontrados (no modo competitivo, o placar final).
+- Sem som e sem piscar; com `prefers-reduced-motion` o anel é substituído por uma barra que esvazia.
 
 ## 🧪 Testes Automatizados
 

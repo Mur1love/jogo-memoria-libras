@@ -69,6 +69,34 @@ test('Partida gerencia viradas, match, mismatch e estrelas corretamente', () => 
   assert.strictEqual(DVC_GAME.calculateStars(20, 6), 1, 'Tentativas > 2x grupos -> 1 estrela (nunca zero)');
 });
 
+test('timeUp encerra a partida, desvia a carta aberta e informa os pares encontrados', () => {
+  const { DVC_CONCEITOS, DVC_RNG, DVC_DECK, DVC_GAME } = loadGameModules();
+  const rng = DVC_RNG.create('teste-fim-de-tempo');
+  const deck = DVC_DECK.buildLevel(1, DVC_CONCEITOS, rng);
+
+  const game = DVC_GAME.createSession({ deck, revealTimeMs: 2500 });
+  const card1 = deck[0];
+  const cardMatch = deck.find(c => c.conceitoId === card1.conceitoId && c.cardId !== card1.cardId);
+  const otherCard = deck.find(c => c.conceitoId !== card1.conceitoId);
+
+  game.flipCard(card1.cardId);
+  game.flipCard(cardMatch.cardId);
+  assert.equal(game.getState().matchedPairs, 1);
+
+  game.flipCard(otherCard.cardId);
+  const summary = game.timeUp();
+
+  assert.equal(game.getState().status, 'finished');
+  assert.equal(game.getState().flippedCards.length, 0, 'a carta aberta volta para baixo');
+  assert.equal(summary.matchedPairs, 1);
+  assert.equal(summary.attempts, 1);
+  assert.equal(summary.totalPairs, Math.floor(deck.length / 2));
+  assert.equal(summary.pending.length, 1);
+
+  // Depois do fim do tempo a partida não aceita mais cartas.
+  assert.equal(game.flipCard(card1.cardId).status, 'ignored');
+});
+
 test('Store opera mesmo com localStorage quebrado/bloqueado', () => {
   const sandbox = {
     window: {},

@@ -22,7 +22,7 @@ test('DVC_CONCEITOS deve conter pelo menos 6 conceitos válidos com todos os cam
   }
 });
 
-test('temas disponíveis possuem metadados visuais e Escola contém os seis conceitos do piloto', () => {
+test('temas disponíveis possuem metadados visuais e cada tema tem 16 conceitos', () => {
   const code = fs.readFileSync('js/data/conceitos.js', 'utf8');
   const sandbox = { window: {} };
   vm.createContext(sandbox);
@@ -36,9 +36,52 @@ test('temas disponíveis possuem metadados visuais e Escola contém os seis conc
     assert.ok(tema.nome && tema.cor && tema.forma, `Tema ${tema.id} precisa de nome, cor e forma`);
   }
   const conceitosLocais = Array.from(conceitos);
-  assert.strictEqual(conceitosLocais.filter(conceito => conceito.tema === 'computacao').length, 8);
-  assert.deepStrictEqual(
-    conceitosLocais.filter(conceito => conceito.tema === 'escola').map(conceito => conceito.id).sort(),
-    ['cadeira', 'caneta', 'livro', 'mesa', 'mochila', 'quadro']
-  );
+  assert.strictEqual(conceitosLocais.filter(conceito => conceito.tema === 'computacao').length, 16);
+  assert.strictEqual(conceitosLocais.filter(conceito => conceito.tema === 'escola').length, 16);
+});
+
+test('o tema Computação traz a lista-alvo e a reserva de conceitos do PRD', () => {
+  const code = fs.readFileSync('js/data/conceitos.js', 'utf8');
+  const sandbox = { window: {} };
+  vm.createContext(sandbox);
+  vm.runInContext(code, sandbox);
+
+  const ids = Array.from(sandbox.window.DVC_CONCEITOS)
+    .filter(conceito => conceito.tema === 'computacao')
+    .map(conceito => conceito.id)
+    .sort();
+  assert.deepStrictEqual(ids, [
+    'algoritmo', 'arquivo', 'backup', 'bug', 'computador', 'dados', 'email',
+    'internet', 'nuvem', 'programa', 'rede', 'senha', 'site', 'teclado', 'tela', 'virus'
+  ]);
+});
+
+test('o tema Escola traz os seis conceitos do piloto e os dez termos novos', () => {
+  const code = fs.readFileSync('js/data/conceitos.js', 'utf8');
+  const sandbox = { window: {} };
+  vm.createContext(sandbox);
+  vm.runInContext(code, sandbox);
+
+  const ids = Array.from(sandbox.window.DVC_CONCEITOS)
+    .filter(conceito => conceito.tema === 'escola')
+    .map(conceito => conceito.id)
+    .sort();
+  assert.deepStrictEqual(ids, [
+    'aula', 'biblioteca', 'borracha', 'cadeira', 'caderno', 'caneta', 'diretor',
+    'lapis', 'livro', 'mesa', 'mochila', 'papel', 'professor', 'quadro', 'relogio', 'tesoura'
+  ]);
+});
+
+test('todo conceito tem a ilustração SVG correspondente em assets/img', () => {
+  const code = fs.readFileSync('js/data/conceitos.js', 'utf8');
+  const sandbox = { window: {} };
+  vm.createContext(sandbox);
+  vm.runInContext(code, sandbox);
+
+  for (const conceito of sandbox.window.DVC_CONCEITOS) {
+    assert.ok(
+      fs.existsSync(conceito.imagem),
+      `Falta a ilustração ${conceito.imagem} do conceito ${conceito.id}`
+    );
+  }
 });

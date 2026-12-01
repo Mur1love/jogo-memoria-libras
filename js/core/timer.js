@@ -1,35 +1,33 @@
 /**
- * DVC_TIMER — "Tempo de combinar" (RF-22), opcional e só para modos competitivos.
- * Lógica pura: não toca em DOM, não emite som e nunca bloqueia cliques (RA-01, RA-13, RF-18).
+ * DVC_TIMER — "Tempo de combinar" (RF-22), opcional e desligado por padrão.
+ * Lógica pura: não toca em DOM, não emite som e nunca bloqueia cliques (RA-01, RA-13).
  * Pode ser pausado e retomado (ex.: enquanto o vídeo ampliado está aberto).
  */
 (function() {
-  const TIME_LIMIT_OPTIONS = [0, 15, 20, 25, 30]; // 0 = desligado (padrão)
-  const MILESTONES = [15, 10, 5];                 // segundos restantes anunciados ao leitor de tela
-  const COMPETITIVE_MODES = ['duelo', 'equipes']; // Treino nunca tem cronômetro (RF-18)
+  const TIME_LIMIT_MIN = 0;   // 0 = desligado
+  const TIME_LIMIT_MAX = 90;  // 1min 30
+  const TIME_LIMIT_STEP = 5;  // passos do slider
+  const MILESTONES = [15, 10, 5]; // segundos restantes anunciados ao leitor de tela
 
   function normalizeTimeLimit(value) {
     const seconds = Number(value);
-    return TIME_LIMIT_OPTIONS.indexOf(seconds) !== -1 ? seconds : 0;
-  }
-
-  function nextTimeLimit(value) {
-    const index = TIME_LIMIT_OPTIONS.indexOf(normalizeTimeLimit(value));
-    return TIME_LIMIT_OPTIONS[(index + 1) % TIME_LIMIT_OPTIONS.length];
+    if (!Number.isFinite(seconds) || seconds <= TIME_LIMIT_MIN) return TIME_LIMIT_MIN;
+    const limited = Math.min(seconds, TIME_LIMIT_MAX);
+    return Math.round(limited / TIME_LIMIT_STEP) * TIME_LIMIT_STEP;
   }
 
   function formatTimeLimit(value) {
     const seconds = normalizeTimeLimit(value);
-    return seconds > 0 ? seconds + 's' : 'desligado';
+    if (seconds <= 0) return 'desligado';
+    if (seconds < 60) return seconds + 's';
+    const minutes = Math.floor(seconds / 60);
+    const rest = seconds % 60;
+    return rest === 0 ? minutes + 'min' : minutes + 'min ' + rest + 's';
   }
 
-  function isCompetitiveMode(mode) {
-    return COMPETITIVE_MODES.indexOf(mode) !== -1;
-  }
-
-  // O cronômetro só existe se estiver ligado nas configurações E o modo for competitivo.
-  function isTimerActive(timeLimit, mode) {
-    return normalizeTimeLimit(timeLimit) > 0 && isCompetitiveMode(mode);
+  // O cronômetro existe em qualquer modo: basta o tempo estar ligado nas configurações.
+  function isTimerActive(timeLimit) {
+    return normalizeTimeLimit(timeLimit) > 0;
   }
 
   function createRoundTimer(options) {
@@ -125,11 +123,11 @@
   }
 
   window.DVC_TIMER = {
-    TIME_LIMIT_OPTIONS,
+    TIME_LIMIT_MIN,
+    TIME_LIMIT_MAX,
+    TIME_LIMIT_STEP,
     normalizeTimeLimit,
-    nextTimeLimit,
     formatTimeLimit,
-    isCompetitiveMode,
     isTimerActive,
     createRoundTimer
   };

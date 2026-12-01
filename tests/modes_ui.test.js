@@ -18,6 +18,7 @@ class FakeElement {
     this.attributes = {};
     this.listeners = {};
     this.classList = new FakeClassList();
+    this.style = { setProperty() {}, removeProperty() {} };
     this._textContent = '';
     this.textContentWrites = 0;
     this.value = '';
@@ -34,13 +35,30 @@ class FakeElement {
   }
   getAttribute(name) { return this.attributes[name] ?? null; }
   appendChild(child) { child.parentNode = this; this.children.push(child); return child; }
+  append(...children) { children.forEach(child => this.appendChild(child)); }
+  replaceChildren(...children) { this.children = children; }
   remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(child => child !== this); }
   addEventListener(type, handler) { (this.listeners[type] ||= []).push(handler); }
   dispatchEvent(event) { (this.listeners[event.type] || []).forEach(handler => handler(event)); }
   click() { this.dispatchEvent({ type: 'click' }); }
   focus() { this.focused = true; }
   get innerHTML() { return this._innerHTML || ''; }
-  set innerHTML(value) { this._innerHTML = String(value); }
+  set innerHTML(value) {
+    this._innerHTML = String(value);
+    this.children = [];
+    const tagPattern = /<([a-z]+)([^>]*)>/gi;
+    let match;
+    while ((match = tagPattern.exec(this._innerHTML)) !== null) {
+      const child = new FakeElement(match[1]);
+      const id = /id="([^"]*)"/.exec(match[2]);
+      if (id) child.setAttribute('id', id[1]);
+      const className = /class="([^"]*)"/.exec(match[2]);
+      if (className) child.setAttribute('class', className[1]);
+      this.appendChild(child);
+    }
+  }
+  play() { return Promise.resolve(); }
+  pause() {}
   all() { return [this, ...this.children.flatMap(child => child.all())]; }
   matches(selector) {
     const compound = selector.match(/^([a-z]+)?\[([^=]+)(?:="?([^\]"]+)"?)?\]$/i);
@@ -66,7 +84,7 @@ class FakeDocument {
 function loadScreens() {
   const sandbox = { window: {}, document: new FakeDocument(), setTimeout, clearTimeout };
   vm.createContext(sandbox);
-  ['js/core/timer.js', 'js/ui/screens.js'].forEach(file => {
+  ['js/core/timer.js', 'js/ui/video.js', 'js/ui/screens.js'].forEach(file => {
     vm.runInContext(fs.readFileSync(file, 'utf8'), sandbox);
   });
   return sandbox.window.DVC_SCREENS;
@@ -193,7 +211,7 @@ test('mode_screen_actions_have_visible_button_styles', () => {
   const screens = loadScreens();
   const selection = new FakeElement();
   screens.showModeSelection(selection);
-  assert.ok(selection.classList.contains('selection-screen'));
+  assert.ok(selection.classList.contains('menu-screen'));
   assert.ok(selection.querySelector('.selection-actions'));
   assert.ok(selection.querySelectorAll('button').every(button => button.classList.contains('btn-action')));
 
@@ -333,7 +351,7 @@ test('team_resize_preserves_existing_values_and_defaults_only_new_rows', () => {
   assert.deepEqual(colors.map(select => select.value), ['#9333ea', '#0891b2']);
 });
 
-test('settings expose the opt-in round timer and persist each selected limit', () => {
+test('as configurações oferecem um slider de tempo de 0 a 1min 30 e persistem o valor', () => {
   const screens = loadScreens();
   const container = new FakeElement();
   const selectedLimits = [];
@@ -342,12 +360,40 @@ test('settings expose the opt-in round timer and persist each selected limit', (
     onTimeLimitChange: seconds => selectedLimits.push(seconds)
   });
 
-  const toggle = container.querySelector('#time-limit-toggle');
-  assert.ok(toggle);
-  assert.equal(toggle.textContent, 'Tempo: desligado');
-  toggle.click();
-  assert.equal(toggle.textContent, 'Tempo: 15s');
-  assert.deepEqual(selectedLimits, [15]);
+  const slider = container.querySelector('#time-limit-slider');
+  assert.ok(slider, 'Precisa existir um slider de tempo');
+  assert.equal(slider.getAttribute('min'), '0');
+  assert.equal(slider.getAttribute('max'), '90');
+  assert.equal(slider.getAttribute('step'), '5');
+  assert.equal(slider.value, '0');
+  assert.equal(container.querySelector('#time-limit-value').textContent, 'desligado');
+
+  slider.value = '30';
+  slider.dispatchEvent({ type: 'input' });
+  assert.deepEqual(selectedLimits, [30]);
+  assert.equal(container.querySelector('#time-limit-value').textContent, '30s');
+
+  slider.value = '90';
+  slider.dispatchEvent({ type: 'input' });
+  assert.deepEqual(selectedLimits, [30, 90]);
+  assert.equal(container.querySelector('#time-limit-value').textContent, '1min 30s');
+});
+
+test('o slider da tela de níveis mostra o tempo já salvo', () => {
+  const screens = loadScreens();
+  const container = new FakeElement();
+  screens.showLevelSelection(container, {
+    theme: { id: 'computacao', nome: 'Computação' },
+    concepts: [],
+    levelConfigs: { 1: { nome: 'Conhecer', faces: ['sinal', 'imagem'] } },
+    selectedLevel: 1,
+    timeLimit: 45,
+    onTimeLimitChange: () => {}
+  });
+
+  const slider = container.querySelector('#time-limit-slider');
+  assert.equal(slider.value, '45');
+  assert.equal(container.querySelector('#time-limit-value').textContent, '45s');
 });
 
 test('projector_setting_callback_updates_without_reload', () => {

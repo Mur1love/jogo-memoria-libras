@@ -23,8 +23,11 @@ class FakeElement {
     this.disabled = false;
     this.style = { setProperty() {} };
     this.classList = {
+      add: (name) => { this.className = (this.className + ' ' + name).trim(); },
+      remove: (name) => { this.className = this.className.split(/\s+/).filter(c => c !== name).join(' '); },
+      contains: (name) => this.className.split(/\s+/).includes(name),
       toggle: (name, enabled) => {
-        const classes = new Set(this.className.split(/\\s+/).filter(Boolean));
+        const classes = new Set(this.className.split(/\s+/).filter(Boolean));
         if (enabled) classes.add(name);
         else classes.delete(name);
         this.className = Array.from(classes).join(' ');
@@ -34,15 +37,14 @@ class FakeElement {
 
   set innerHTML(markup) {
     this.children = [];
-    for (const match of markup.matchAll(/id="([^"]+)"/g)) {
-      const child = this.ownerDocument.createElement('div');
-      child.id = match[1];
-      this.appendChild(child);
-    }
-    const subtitle = markup.match(/class="([^"]*selection-subtitle[^"]*)"/);
-    if (subtitle) {
-      const child = this.ownerDocument.createElement('p');
-      child.className = subtitle[1];
+    const tagPattern = /<([a-z]+)([^>]*)>/gi;
+    let match;
+    while ((match = tagPattern.exec(markup)) !== null) {
+      const child = this.ownerDocument.createElement(match[1]);
+      const id = /id="([^"]*)"/.exec(match[2]);
+      if (id) child.id = id[1];
+      const className = /class="([^"]*)"/.exec(match[2]);
+      if (className) child.className = className[1];
       this.appendChild(child);
     }
   }

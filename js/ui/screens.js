@@ -2,6 +2,21 @@
  * DVC_SCREENS — Seletor de tema e nível, dicionário, HUD e modais.
  */
 (function() {
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  // Elementos SVG precisam do namespace correto: com createElement() o navegador
+  // trata <svg> como elemento HTML desconhecido e o desenho nunca aparece.
+  function svgElement(tag, attrs) {
+    const doc = typeof document !== 'undefined' ? document : null;
+    const node = doc && typeof doc.createElementNS === 'function'
+      ? doc.createElementNS(SVG_NS, tag)
+      : doc.createElement(tag);
+    Object.keys(attrs || {}).forEach(function(name) {
+      node.setAttribute(name, attrs[name]);
+    });
+    return node;
+  }
+
   function getConceptsByTheme(concepts, themeId) {
     return (concepts || []).filter(concept => concept.tema === themeId);
   }
@@ -80,6 +95,7 @@
         <div id="theme-options" class="theme-options" role="radiogroup" aria-label="Temas de conceitos"></div>
         <div id="theme-dictionary"></div>
         <div class="selection-actions">
+          <button type="button" class="btn-action" id="back-to-menu">Voltar ao menu inicial</button>
           <button type="button" class="btn-action btn-primary" id="continue-to-levels">Continuar para os níveis</button>
         </div>
       </section>
@@ -88,6 +104,7 @@
     const group = container.querySelector('#theme-options');
     const announcement = container.querySelector('#theme-announcement');
     const dictionary = container.querySelector('#theme-dictionary');
+    const backButton = container.querySelector('#back-to-menu');
     const continueButton = container.querySelector('#continue-to-levels');
     const themeButtons = [];
 
@@ -150,27 +167,62 @@
     continueButton.addEventListener('click', () => {
       if (selectedTheme && options.onContinue) options.onContinue(selectedTheme.id);
     });
+    if (backButton) {
+      backButton.addEventListener('click', () => {
+        if (options.onBack) options.onBack();
+      });
+    }
 
     updateSelectedTheme(selectedTheme, false);
     const selectedThemeButton = selectedTheme && themeButtons.find(entry => entry.item.id === selectedTheme.id);
     if (selectedThemeButton) selectedThemeButton.button.focus();
   }
 
-  function setupTimeLimitToggle(container, options) {
+  const TIME_LIMIT_NOTE = 'Tempo por rodada: é o prazo da partida inteira — começa ao virar a primeira carta '
+    + 'e vale para todos os modos. Em "desligado" a partida não tem limite de tempo.';
+
+  // Slider de tempo por rodada: 0 (desligado) a 1min 30, em passos de 5s.
+  function buildTimeLimitSlider() {
     const timerApi = window.DVC_TIMER;
-    const timeToggle = container.querySelector('#time-limit-toggle');
-    const timeStatus = container.querySelector('#time-limit-status');
-    if (!timeToggle || !timerApi || !options.onTimeLimitChange) return;
+    const max = timerApi ? timerApi.TIME_LIMIT_MAX : 90;
+    const step = timerApi ? timerApi.TIME_LIMIT_STEP : 5;
+    const block = element('div', undefined, { class: 'slider-field' });
+    block.appendChild(element('label', 'Tempo por rodada', {
+      class: 'slider-label', for: 'time-limit-slider'
+    }));
+    const slider = element('input', undefined, {
+      type: 'range', class: 'time-slider', id: 'time-limit-slider',
+      min: '0', max: String(max), step: String(step), value: '0',
+      'aria-describedby': 'time-limit-note', 'aria-valuetext': 'desligado'
+    });
+    block.appendChild(slider);
+    block.appendChild(element('output', 'desligado', {
+      class: 'slider-readout', id: 'time-limit-value', for: 'time-limit-slider'
+    }));
+    return block;
+  }
+
+  function setupTimeLimitSlider(container, options) {
+    const timerApi = window.DVC_TIMER;
+    const slider = container.querySelector('#time-limit-slider');
+    const readout = container.querySelector('#time-limit-value');
+    const status = container.querySelector('#time-limit-status');
+    if (!slider || !timerApi || !options.onTimeLimitChange) return;
 
     let timeLimit = timerApi.normalizeTimeLimit(options.timeLimit);
-    const renderTimeLimit = () => {
-      timeToggle.textContent = `Tempo: ${timerApi.formatTimeLimit(timeLimit)}`;
+    const render = function() {
+      const max = timerApi.TIME_LIMIT_MAX || 90;
+      slider.value = String(timeLimit);
+      slider.setAttribute('aria-valuetext', timerApi.formatTimeLimit(timeLimit));
+      slider.style.setProperty('--slider-progress', Math.round((timeLimit / max) * 100) + '%');
+      if (readout) readout.textContent = timerApi.formatTimeLimit(timeLimit);
     };
-    renderTimeLimit();
-    timeToggle.addEventListener('click', () => {
-      timeLimit = timerApi.nextTimeLimit(timeLimit);
-      renderTimeLimit();
-      if (timeStatus) timeStatus.textContent = `Tempo por rodada: ${timerApi.formatTimeLimit(timeLimit)}.`;
+    render();
+
+    slider.addEventListener('input', function() {
+      timeLimit = timerApi.normalizeTimeLimit(slider.value);
+      render();
+      if (status) status.textContent = `Tempo por rodada: ${timerApi.formatTimeLimit(timeLimit)}.`;
       options.onTimeLimitChange(timeLimit);
     });
   }
@@ -190,11 +242,7 @@
         </header>
         <div id="level-options" class="level-options" role="radiogroup" aria-label="Níveis disponíveis"></div>
         <div id="level-dictionary"></div>
-        <div class="selection-settings">
-          <button type="button" class="btn-action" id="time-limit-toggle" aria-describedby="time-limit-note"></button>
-          <p id="time-limit-note" class="selection-note">Tempo por rodada: começa ao virar a primeira carta e vale só nos modos competitivos (Duelo e Equipes). No Treino nunca há cronômetro.</p>
-          <span id="time-limit-status" class="sr-only" aria-live="polite"></span>
-        </div>
+        <div class="selection-settings"></div>
         <div class="selection-actions">
           <button type="button" class="btn-action" id="change-theme">Trocar tema</button>
           <button type="button" class="btn-action btn-primary" id="start-level">Iniciar nível</button>
@@ -260,7 +308,16 @@
       group.appendChild(button);
     });
 
-    setupTimeLimitToggle(container, options);
+    const settingsBlock = container.querySelector('.selection-settings');
+    settingsBlock.appendChild(buildTimeLimitSlider());
+    settingsBlock.appendChild(element('p', TIME_LIMIT_NOTE, {
+      id: 'time-limit-note', class: 'selection-note'
+    }));
+    settingsBlock.appendChild(element('span', '', {
+      id: 'time-limit-status', class: 'sr-only', 'aria-live': 'polite'
+    }));
+
+    setupTimeLimitSlider(container, options);
 
     changeThemeButton.addEventListener('click', () => {
       if (options.onChangeTheme) options.onChangeTheme();
@@ -278,6 +335,13 @@
   function clear(container) {
     container.innerHTML = '';
     if (Array.isArray(container.children)) container.children.length = 0;
+  }
+
+  // Cada tela assume a classes do seu próprio formato no container da aplicação.
+  function applyScreenClass(container, className) {
+    if (!container || !container.classList) return;
+    container.classList.remove('selection-screen', 'menu-screen');
+    if (className) container.classList.add(className);
   }
 
   function element(tag, text, attrs) {
@@ -310,9 +374,17 @@
     '#2563eb': 'azul', '#dc2626': 'vermelho', '#16a34a': 'verde',
     '#ca8a04': 'amarelo', '#9333ea': 'roxo', '#0891b2': 'ciano'
   });
+  // Rótulos que aparecem nas opções dos selects (o valor interno continua o mesmo).
+  const SHAPE_LABELS = Object.freeze({ circle: 'Círculo', square: 'Quadrado', triangle: 'Triângulo' });
+  const COLOR_LABELS = Object.freeze({
+    '#2563eb': 'Azul', '#dc2626': 'Vermelho', '#16a34a': 'Verde',
+    '#ca8a04': 'Amarelo', '#9333ea': 'Roxo', '#0891b2': 'Ciano'
+  });
 
   function addLabel(container, text, control) {
     const label = element('label', text);
+    const isCheckbox = Boolean(control) && control.type === 'checkbox';
+    label.setAttribute('class', isCheckbox ? 'check-option' : 'field-option');
     if (control.id) label.setAttribute('for', control.id);
     label.appendChild(control);
     container.appendChild(label);
@@ -363,23 +435,32 @@
     stats.appendChild(attemptsBox);
     stats.appendChild(matchesBox);
 
+    const timeLimit = Math.max(0, Number(options.timeLimit) || 0);
+    let timerTotal = timeLimit;
     const timerEl = element('div', undefined, {
-      class: 'hud-stat hud-timer', id: 'hud-timer', hidden: true
+      class: 'hud-stat hud-timer', id: 'hud-timer', hidden: timeLimit === 0
     });
     timerEl.appendChild(element('span', 'Tempo', { class: 'hud-stat-label' }));
     const timerVisual = element('span', undefined, { class: 'timer-visual', 'aria-hidden': 'true' });
-    const timerRing = element('svg', undefined, {
+    const timerRing = svgElement('svg', {
       class: 'timer-ring', viewBox: '0 0 36 36', width: '36', height: '36', focusable: 'false'
     });
-    timerRing.appendChild(element('circle', undefined, { class: 'timer-ring-bg', cx: '18', cy: '18', r: '16' }));
-    timerRing.appendChild(element('circle', undefined, { class: 'timer-ring-fg', cx: '18', cy: '18', r: '16' }));
+    timerRing.appendChild(svgElement('circle', { class: 'timer-ring-bg', cx: '18', cy: '18', r: '16' }));
+    timerRing.appendChild(svgElement('circle', { class: 'timer-ring-fg', cx: '18', cy: '18', r: '16' }));
     timerVisual.appendChild(timerRing);
     const timerBar = element('span', undefined, { class: 'timer-bar' });
     timerBar.appendChild(element('span', undefined, { class: 'timer-bar-fill' }));
     timerVisual.appendChild(timerBar);
-    const timerCount = element('span', '0', { class: 'timer-count', id: 'timer-count' });
+    const timerCount = element('span', timeLimit ? String(timeLimit) : '0', {
+      class: 'timer-count', id: 'timer-count'
+    });
     timerVisual.appendChild(timerCount);
     timerEl.appendChild(timerVisual);
+    if (timeLimit > 0) {
+      timerEl.style.setProperty('--timer-dur', `${timeLimit}s`);
+      timerEl.style.setProperty('--timer-fill', '100%');
+      timerEl.classList.add('is-idle');
+    }
     stats.appendChild(timerEl);
     header.appendChild(stats);
 
@@ -394,7 +475,7 @@
       type: 'button', class: 'btn-action', id: 'btn-hint', 'aria-label': 'Pedir dica de um par'
     });
     hintBtn.appendChild(element('img', undefined, {
-      src: 'assets/ui/lampada.svg', alt: '', 'aria-hidden': 'true', style: 'width:20px;height:20px;'
+      src: 'assets/ui/lampada.svg', alt: '', 'aria-hidden': 'true', class: 'btn-icon'
     }));
     hintBtn.appendChild(element('span', 'Dica'));
     const restartBtn = element('button', 'Reiniciar', {
@@ -414,18 +495,24 @@
     }
     actions.appendChild(restartBtn);
     header.appendChild(actions);
+
+    // Turno e placar ficam dentro do HUD, em uma fileira compacta de etiquetas.
+    const turnCluster = element('div', undefined, { class: 'hud-turn' });
+    const modeStateEl = element('div', '', {
+      class: 'hud-mode-state', role: 'status', 'aria-live': 'polite', hidden: true
+    });
+    const scoreboardEl = element('div', undefined, { class: 'participant-scoreboard' });
+    turnCluster.appendChild(modeStateEl);
+    turnCluster.appendChild(scoreboardEl);
+    header.appendChild(turnCluster);
     container.appendChild(header);
 
     const feedbackEl = element('div', '', {
       id: 'feedback-region', class: 'feedback-banner', role: 'status', 'aria-live': 'polite'
     });
-    const modeStateEl = element('div', '', { class: 'hud-mode-state', role: 'status', 'aria-live': 'polite' });
-    const scoreboardEl = element('div', undefined, { class: 'participant-scoreboard' });
-    container.appendChild(feedbackEl);
     const timerSr = element('span', '', { id: 'timer-sr', class: 'sr-only', 'aria-live': 'polite' });
+    container.appendChild(feedbackEl);
     container.appendChild(timerSr);
-    container.appendChild(modeStateEl);
-    container.appendChild(scoreboardEl);
 
     changeThemeBtn.addEventListener('click', options.onChangeTheme || function() {});
     changeLevelBtn.addEventListener('click', options.onChangeLevel || function() {});
@@ -458,8 +545,10 @@
     }
 
     function showTimer(seconds) {
-      timerEl.classList.remove('is-warn', 'is-low', 'is-running');
+      timerTotal = Number(seconds) || 0;
+      timerEl.classList.remove('is-warn', 'is-low', 'is-running', 'is-idle', 'is-expired', 'is-paused');
       timerEl.style.setProperty('--timer-dur', `${seconds}s`);
+      timerEl.style.setProperty('--timer-fill', '100%');
       timerCount.textContent = String(seconds);
       timerEl.hidden = false;
       void timerEl.offsetWidth;
@@ -469,6 +558,10 @@
 
     function setTimerCount(remainingSeconds) {
       timerCount.textContent = String(remainingSeconds);
+      if (timerTotal > 0) {
+        const remaining = Math.max(0, Math.min(timerTotal, Number(remainingSeconds) || 0));
+        timerEl.style.setProperty('--timer-fill', `${Math.round((remaining / timerTotal) * 100)}%`);
+      }
       if (remainingSeconds <= 10) timerEl.classList.add('is-warn');
       else timerEl.classList.remove('is-warn');
       if (remainingSeconds <= 5) timerEl.classList.add('is-low');
@@ -488,9 +581,19 @@
       if (timerEl) timerEl.classList.remove('is-paused');
     }
 
+    // O tempo acabou: o cronômetro fica visível marcado como expirado.
+    function expireTimer() {
+      if (!timerEl) return;
+      timerEl.classList.remove('is-warn', 'is-low', 'is-running', 'is-idle', 'is-paused');
+      timerEl.classList.add('is-expired');
+      timerCount.textContent = '0';
+      timerEl.hidden = false;
+      timerSr.textContent = 'Tempo esgotado.';
+    }
+
     function hideTimer() {
       if (!timerEl) return;
-      timerEl.classList.remove('is-warn', 'is-low', 'is-running', 'is-paused');
+      timerEl.classList.remove('is-warn', 'is-low', 'is-running', 'is-idle', 'is-expired', 'is-paused');
       timerEl.hidden = true;
       timerSr.textContent = '';
     }
@@ -503,9 +606,11 @@
       if (signalBtn) signalBtn.hidden = !Boolean(state.requireSignal);
       if (!active) {
         if (modeStateEl.textContent) modeStateEl.textContent = '';
+        modeStateEl.hidden = true;
         clear(scoreboardEl);
         return;
       }
+      modeStateEl.hidden = false;
 
       let message = 'Vez de ' + active.name + '. Pontuação: ' + active.score + '.';
       if (state.requireSignal) {
@@ -536,6 +641,7 @@
       showTimer,
       setTimerCount,
       setTimerLevel,
+      expireTimer,
       pauseTimer,
       resumeTimer,
       hideTimer
@@ -586,28 +692,148 @@
     actions[0][0].focus();
   }
 
+  function showTimeoutModal(container, options) {
+    const matchedPairs = options.matchedPairs || 0;
+    const totalPairs = options.totalPairs || 0;
+    const attempts = options.attempts || 0;
+    const onPlayAgain = options.onPlayAgain || function() {};
+    const onChangeLevel = options.onChangeLevel || function() {};
+    const onChangeTheme = options.onChangeTheme || function() {};
+
+    const overlay = element('div', undefined, {
+      class: 'modal-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'modal-timeout-title'
+    });
+    const content = element('div', undefined, { class: 'modal-content' });
+    content.appendChild(element('h2', 'Tempo esgotado!', {
+      id: 'modal-timeout-title', class: 'modal-title'
+    }));
+
+    const stats = element('div', undefined, { class: 'modal-stats' });
+    const summary = element('p', undefined, {});
+    summary.appendChild(document.createTextNode('Você encontrou '));
+    summary.appendChild(element('strong', String(matchedPairs)));
+    summary.appendChild(document.createTextNode(
+      ` de ${totalPairs} ${totalPairs === 1 ? 'par' : 'pares'} em `
+    ));
+    summary.appendChild(element('strong', String(attempts)));
+    summary.appendChild(document.createTextNode(attempts === 1 ? ' tentativa.' : ' tentativas.'));
+    stats.appendChild(summary);
+    content.appendChild(stats);
+
+    const actions = element('div', undefined, { class: 'modal-actions modal-actions-stack' });
+    const playAgain = element('button', 'Jogar novamente', {
+      type: 'button', class: 'btn-action btn-primary', id: 'btn-timeout-play-again'
+    });
+    const level = element('button', 'Escolher nível', {
+      type: 'button', class: 'btn-action', id: 'btn-timeout-level'
+    });
+    const theme = element('button', 'Trocar tema', {
+      type: 'button', class: 'btn-action', id: 'btn-timeout-theme'
+    });
+    playAgain.addEventListener('click', function() {
+      overlay.remove();
+      onPlayAgain();
+    });
+    level.addEventListener('click', function() {
+      overlay.remove();
+      onChangeLevel();
+    });
+    theme.addEventListener('click', function() {
+      overlay.remove();
+      onChangeTheme();
+    });
+    actions.appendChild(playAgain);
+    actions.appendChild(level);
+    actions.appendChild(theme);
+    content.appendChild(actions);
+    overlay.appendChild(content);
+
+    container.appendChild(overlay);
+    playAgain.focus();
+  }
+
+  const MENU_VIDEO_SRC = 'assets/videos/nome-do-jogo.mp4';
+
+  const MODE_CARDS = [
+    { id: 'treino', icon: '🎯', titulo: 'Treino', texto: 'Pratique sozinho, com dicas ilimitadas e sem placar.' },
+    { id: 'duelo', icon: '⚔️', titulo: 'Duelo', texto: 'Dois jogadores se revezam para combinar mais pares.' },
+    { id: 'equipes', icon: '👥', titulo: 'Equipes', texto: 'Até seis equipes jogam juntas na tela do projetor.' }
+  ];
+
   function showModeSelection(container, options) {
     options = options || {};
     clear(container);
-    container.classList.add('selection-screen');
-    const header = element('header', undefined, { class: 'selection-header' });
-    header.appendChild(element('h1', 'Escolha o modo de jogo'));
-    container.appendChild(header);
-    const actions = actionContainer();
-    [['treino', 'Treino'], ['duelo', 'Duelo'], ['equipes', 'Equipes']].forEach(function(item) {
-      const button = element('button', item[1], { type: 'button', class: 'btn-action', 'data-mode': item[0] });
-      button.addEventListener('click', function() {
-        (options.onSelectMode || function() {})(item[0]);
-      });
-      actions.appendChild(button);
+    applyScreenClass(container, 'menu-screen');
+
+    const screen = element('section', undefined, {
+      class: 'menu-screen-inner', role: 'region', 'aria-labelledby': 'menu-title'
     });
+
+    const decor = element('div', undefined, { class: 'menu-decor', 'aria-hidden': 'true' });
+    ['shape-hexagono', 'shape-circulo', 'shape-triangulo', 'shape-estrela'].forEach(function(shape) {
+      decor.appendChild(element('span', undefined, { class: 'menu-shape ' + shape }));
+    });
+    screen.appendChild(decor);
+
+    const hero = element('header', undefined, { class: 'menu-hero' });
+    hero.appendChild(element('img', undefined, {
+      class: 'menu-claquete', src: 'assets/ui/claquete.svg', alt: '', 'aria-hidden': 'true'
+    }));
+    hero.appendChild(element('p', 'Dicionário Vivo', { class: 'menu-kicker' }));
+    hero.appendChild(element('h1', 'Jogo da Memória em Libras', {
+      id: 'menu-title', class: 'menu-title'
+    }));
+    hero.appendChild(element('p', 'Aprenda palavras em Libras jogando, no seu ritmo.', {
+      class: 'menu-tagline'
+    }));
+
+    const figure = element('figure', undefined, { class: 'menu-video' });
+    const frame = element('div', undefined, { class: 'menu-video-frame' });
+    const videoComponent = window.DVC_VIDEO
+      ? window.DVC_VIDEO.create({
+        videoSrc: MENU_VIDEO_SRC,
+        palavra: 'MEMÓRIA EM LIBRAS',
+        showReplay: false
+      })
+      : null;
+    if (videoComponent) {
+      frame.appendChild(videoComponent.element);
+      videoComponent.play();
+    }
+    figure.appendChild(frame);
+    figure.appendChild(element('figcaption', 'O nome do jogo em Libras', {
+      class: 'menu-video-caption'
+    }));
+    hero.appendChild(figure);
+    screen.appendChild(hero);
+
+    const modes = element('div', undefined, { class: 'menu-modes', role: 'list' });
+    MODE_CARDS.forEach(function(mode) {
+      const button = element('button', undefined, {
+        type: 'button', class: 'btn-action mode-card', 'data-mode': mode.id
+      });
+      button.appendChild(element('span', mode.icon, { class: 'mode-card-icon', 'aria-hidden': 'true' }));
+      const body = element('span', undefined, { class: 'mode-card-body' });
+      body.appendChild(element('span', mode.titulo, { class: 'mode-card-title' }));
+      body.appendChild(element('span', mode.texto, { class: 'mode-card-text' }));
+      button.appendChild(body);
+      button.addEventListener('click', function() {
+        (options.onSelectMode || function() {})(mode.id);
+      });
+      modes.appendChild(button);
+    });
+    screen.appendChild(modes);
+
+    const actions = actionContainer();
     const settingsButton = element('button', 'Configurações', {
-      type: 'button', class: 'btn-action', 'data-action': 'settings'
+      type: 'button', class: 'btn-action btn-ghost', 'data-action': 'settings'
     });
     settingsButton.addEventListener('click', options.onOpenSettings || function() {});
     actions.appendChild(settingsButton);
-    container.appendChild(actions);
-    const firstModeButton = actions.querySelector('button[data-mode]');
+    screen.appendChild(actions);
+
+    container.appendChild(screen);
+    const firstModeButton = screen.querySelector('button[data-mode]');
     if (firstModeButton) firstModeButton.focus();
   }
 
@@ -626,7 +852,7 @@
     }
     let participants = [defaultParticipant(0), defaultParticipant(1)];
     clear(container);
-    container.classList.add('selection-screen');
+    applyScreenClass(container, 'selection-screen');
     const header = element('header', undefined, { class: 'selection-header' });
     header.appendChild(element('h1', isTeams ? 'Configurar equipes' : 'Configurar duelo'));
     container.appendChild(header);
@@ -659,13 +885,13 @@
           'data-participant-shape': String(index),
           'aria-label': 'Forma do participante ' + (index + 1)
         });
-        shapes.forEach(function(value) { shape.appendChild(element('option', value, { value })); });
+        shapes.forEach(function(value) { shape.appendChild(element('option', SHAPE_LABELS[value] || value, { value })); });
         shape.value = participant.shape;
         const color = element('select', undefined, {
           'data-participant-color': String(index),
           'aria-label': 'Cor do participante ' + (index + 1)
         });
-        colors.forEach(function(value) { color.appendChild(element('option', value, { value })); });
+        colors.forEach(function(value) { color.appendChild(element('option', COLOR_LABELS[value] || value, { value })); });
         color.value = participant.color;
         let marker = participantMarker({ shape: shape.value, color: color.value });
         row.appendChild(marker);
@@ -690,7 +916,7 @@
 
     renderParticipants();
     if (isTeams) {
-      const controls = element('div', undefined, { class: 'team-count-controls' });
+      const controls = actionContainer('selection-actions team-count-controls');
       const remove = element('button', 'Remover equipe', {
         type: 'button', class: 'btn-action', 'data-action': 'remove-participant'
       });
@@ -716,12 +942,15 @@
       container.appendChild(controls);
     }
 
+    const preferences = element('div', undefined, { class: 'selection-settings' });
+    container.appendChild(preferences);
+
     let signal;
     if (isTeams) {
       signal = element('input', undefined, {
         type: 'checkbox', 'data-signal': 'true', checked: options.requireSignal !== false
       });
-      addLabel(container, 'Exigir confirmação de sinal', signal);
+      addLabel(preferences, 'Exigir confirmação de sinal', signal);
     }
     const projector = element('input', undefined, {
       type: 'checkbox', 'data-projector-mode': 'true', checked: Boolean(options.projectorMode)
@@ -729,7 +958,7 @@
     projector.addEventListener('change', function() {
       (options.onProjectorChange || function() {})(Boolean(projector.checked));
     });
-    addLabel(container, 'Modo projetor', projector);
+    addLabel(preferences, 'Modo projetor', projector);
 
     const actions = actionContainer();
     const back = element('button', 'Voltar', { type: 'button', class: 'btn-action', 'data-action': 'back' });
@@ -766,30 +995,28 @@
   function showSettings(container, options) {
     options = options || {};
     clear(container);
-    container.classList.add('selection-screen');
+    applyScreenClass(container, 'selection-screen');
     const header = element('header', undefined, { class: 'selection-header' });
     header.appendChild(element('h1', 'Configurações'));
     container.appendChild(header);
+    const preferences = element('div', undefined, { class: 'selection-settings' });
     const projector = element('input', undefined, {
       type: 'checkbox', 'data-projector-mode': 'true', checked: Boolean(options.projectorMode)
     });
     projector.addEventListener('change', function() {
       (options.onProjectorChange || function() {})(Boolean(projector.checked));
     });
-    addLabel(container, 'Modo projetor', projector);
+    addLabel(preferences, 'Modo projetor', projector);
 
-    const timerSettings = element('div', undefined, { class: 'selection-settings' });
-    timerSettings.appendChild(element('button', undefined, {
-      type: 'button', class: 'btn-action', id: 'time-limit-toggle', 'aria-describedby': 'time-limit-note'
-    }));
-    timerSettings.appendChild(element('p', 'Tempo por rodada: começa ao virar a primeira carta e vale só nos modos competitivos (Duelo e Equipes). No Treino nunca há cronômetro.', {
+    preferences.appendChild(buildTimeLimitSlider());
+    preferences.appendChild(element('p', TIME_LIMIT_NOTE, {
       id: 'time-limit-note', class: 'selection-note'
     }));
-    timerSettings.appendChild(element('span', '', {
+    preferences.appendChild(element('span', '', {
       id: 'time-limit-status', class: 'sr-only', 'aria-live': 'polite'
     }));
-    container.appendChild(timerSettings);
-    setupTimeLimitToggle(container, options);
+    container.appendChild(preferences);
+    setupTimeLimitSlider(container, options);
 
     const actions = actionContainer();
     const back = element('button', 'Voltar', { type: 'button', class: 'btn-action', 'data-action': 'back' });
@@ -801,6 +1028,7 @@
 
   function showCompetitiveResultModal(container, options) {
     options = options || {};
+    const timedOut = Boolean(options.timedOut);
     const result = options.result || { scores: {}, winnerIds: [], isTie: false };
     const participants = options.participants || result.participants || result.players ||
       Object.keys(result.scores || {}).map(function(id) { return { id, name: id }; });
@@ -808,9 +1036,14 @@
       class: 'modal-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'competitive-result-title'
     });
     const content = element('div', undefined, { class: 'modal-content' });
-    content.appendChild(element('h2', 'Resultado da partida', {
+    content.appendChild(element('h2', timedOut ? 'Tempo esgotado!' : 'Resultado da partida', {
       id: 'competitive-result-title', class: 'modal-title'
     }));
+    if (timedOut) {
+      content.appendChild(element('p', 'O tempo da rodada acabou antes de todos os pares serem encontrados.', {
+        class: 'modal-subtitle'
+      }));
+    }
     participants.forEach(function(participant) {
       const row = element('p', undefined, { class: 'participant-result-row' });
       row.appendChild(participantMarker(participant));
@@ -873,6 +1106,7 @@
     showSettings,
     createHUD,
     showVictoryModal,
+    showTimeoutModal,
     showCompetitiveResultModal
   };
 })();

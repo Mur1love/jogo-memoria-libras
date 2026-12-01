@@ -7,11 +7,19 @@
   --accent: #FFC83D;     /* destaque (holofote, foco) */
   --ok: #1F9D55;         /* acerto (sempre com ícone ✓) */
   --soft: #6B7AFF;       /* "quase" (sempre com texto) */
+  /* Versões do destaque e do "quase" pensadas para TEXTO sobre a superfície
+     do painel: no tema escuro valem o tom vivo, no claro escurecem para
+     manter a leitura (WCAG AA). */
+  --accent-ink: #FFC83D;
+  --soft-ink: #6B7AFF;
   --radius: 16px;
   --radius-sm: 8px;
   --font: system-ui, "Segoe UI", Roboto, Arial, sans-serif;
   --fs-base: 1.25rem;    /* 20px; G = 1.5rem; GG = 1.75rem */
   --transition-speed: 0.3s;
+  /* Faz o navegador desenhar controles nativos (checkbox, select, barra de rolagem)
+     na paleta escura, em vez do branco padrão do sistema. */
+  color-scheme: dark;
 }
 
 :root[data-contrast="alto"] {
@@ -23,6 +31,8 @@
   --accent: #FFFF00;
   --ok: #00FF66;
   --soft: #99BBFF;
+  --accent-ink: #FFFF00;
+  --soft-ink: #99BBFF;
 }
 
 :root[data-theme="claro"] {
@@ -31,4 +41,7 @@
   --surface-alt: #E8EAF2;
   --ink: #0B0D1F;
   --ink-inv: #0B0D1F;
+  --accent-ink: #8A5A00;
+  --soft-ink: #3B45C4;
+  color-scheme: light;
 }

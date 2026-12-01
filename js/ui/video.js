@@ -124,20 +124,22 @@
       });
 
       container.appendChild(videoEl);
-      replayBtn = document.createElement('button');
-      replayBtn.type = 'button';
-      replayBtn.className = 'btn-card-replay';
-      replayBtn.hidden = true;
-      replayBtn.tabIndex = -1;
-      replayBtn.setAttribute('aria-hidden', 'true');
-      replayBtn.setAttribute('aria-label', `Repetir sinal de ${palavra}`);
-      replayBtn.innerHTML = `<img src="assets/ui/replay.svg" alt="" aria-hidden="true">`;
-      replayBtn.addEventListener('click', function(event) {
-        event.stopPropagation();
-        replay();
-        onReplay();
-      });
-      container.appendChild(replayBtn);
+      if (options.showReplay !== false) {
+        replayBtn = document.createElement('button');
+        replayBtn.type = 'button';
+        replayBtn.className = 'btn-card-replay';
+        replayBtn.hidden = true;
+        replayBtn.tabIndex = -1;
+        replayBtn.setAttribute('aria-hidden', 'true');
+        replayBtn.setAttribute('aria-label', `Repetir sinal de ${palavra}`);
+        replayBtn.innerHTML = `<img src="assets/ui/replay.svg" alt="" aria-hidden="true">`;
+        replayBtn.addEventListener('click', function(event) {
+          event.stopPropagation();
+          replay();
+          onReplay();
+        });
+        container.appendChild(replayBtn);
+      }
       videoEl.src = videoSrc;
     }
 

@@ -54,15 +54,31 @@ test('DVC_DECK.buildLevel gera 6 pares (12 cartas) para o Nível 1 com faces com
   }
 });
 
+test('DVC_DECK.buildLevel sorteia 8 conceitos entre os 16 do tema e varia entre as partidas', () => {
+  const { DVC_CONCEITOS, DVC_RNG, DVC_DECK } = loadModules();
+
+  const deck = DVC_DECK.buildLevel(2, DVC_CONCEITOS, DVC_RNG.create('sorteio-1'), 'computacao');
+  const sorteados = [...new Set(deck.map(card => card.conceitoId))];
+  assert.strictEqual(deck.length, 16, 'Nível 2 tem 16 cartas');
+  assert.strictEqual(sorteados.length, 8, 'Entram 8 conceitos do banco de 16');
+  assert.ok(deck.every(card => card.conceito.tema === 'computacao'));
+
+  const variacao = new Set();
+  for (let seed = 0; seed < 5; seed++) {
+    DVC_DECK
+      .buildLevel(2, DVC_CONCEITOS, DVC_RNG.create(`variacao-${seed}`), 'computacao')
+      .forEach(card => variacao.add(card.conceitoId));
+  }
+  assert.ok(variacao.size > 8, 'A seleção precisa variar entre as partidas');
+});
+
 test('DVC_DECK.buildLevel filtra conceitos pelo tema ativo', () => {
   const { DVC_CONCEITOS, DVC_RNG, DVC_DECK } = loadModules();
   const deck = DVC_DECK.buildLevel(1, DVC_CONCEITOS, DVC_RNG.create('tema-escola'), 'escola');
 
   assert.strictEqual(deck.length, 12);
-  assert.deepStrictEqual(
-    [...new Set(deck.map(card => card.conceitoId))].sort(),
-    ['cadeira', 'caneta', 'livro', 'mesa', 'mochila', 'quadro']
-  );
+  const ids = [...new Set(deck.map(card => card.conceitoId))];
+  assert.strictEqual(ids.length, 6);
   assert.ok(deck.every(card => card.conceito.tema === 'escola'));
 });
 

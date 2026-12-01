@@ -165,6 +165,8 @@ function createHarness(projectorMode = false) {
     innerWidth: 1024, Math, Array, Object, String, Date: { now: () => { clock += 500; return clock; } }
   };
   sandbox.window = {
+    listeners: {},
+    addEventListener(name, handler) { (this.listeners[name] ||= []).push(handler); },
     DVC_STORE: store,
     DVC_SCREENS: screens,
     DVC_TEMAS: [

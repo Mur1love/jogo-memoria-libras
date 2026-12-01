@@ -13,6 +13,19 @@
   width: 100%;
 }
 
+/* Partida: a viewport inteira pertence ao tabuleiro, sem rolagem de página */
+.app-container.game-screen {
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+}
+
+.app-container.game-screen .board-container {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
 /* Header / HUD */
 .hud {
   display: flex;
@@ -25,6 +38,25 @@
   border-radius: var(--radius);
   margin-bottom: 16px;
   border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.hud-turn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-mode-state {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 4px 14px;
+  background: var(--bg);
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.95rem;
 }
 
 .hud-title {
@@ -58,7 +90,7 @@
 .hud-stat-value {
   font-size: 1.25rem;
   font-weight: 800;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .hud-actions {
@@ -100,7 +132,7 @@
 
 .btn-primary {
   background-color: var(--accent);
-  color: #0B0D1F;
+  color: var(--ink);
   border-color: var(--accent);
 }
 
@@ -108,63 +140,146 @@
   background-color: #ffd257;
 }
 
-/* Área de feedback aria-live e visual */
-.feedback-banner {
-  min-height: 40px;
+/* Ação secundária: mesma forma, peso visual menor que a ação principal. */
+.btn-ghost {
+  background-color: transparent;
+  border-color: rgba(255, 255, 255, 0.28);
+  color: var(--ink-inv);
+}
+
+.btn-ghost:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+  border-color: var(--accent);
+}
+
+/* Controle de ajuste (ex.: tempo por rodada): mostra o valor atual como etiqueta. */
+.btn-toggle {
+  background-color: var(--surface-alt);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.btn-toggle:hover {
+  background-color: rgba(255, 200, 61, 0.18);
+}
+
+/* Ícone dentro de um botão (ex.: lâmpada da dica). */
+.btn-icon {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+}
+
+/* Controles de formulário: mesma paleta e mesmo alvo de toque dos botões.
+   O checkbox nativo tem 24px (mínimo da WCAG); o alvo de toque de 44px vem da
+   linha inteira do rótulo, que também é clicável. */
+input[type="checkbox"] {
+  accent-color: var(--accent);
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  margin: 0;
+  cursor: pointer;
+}
+
+input[type="text"],
+select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  background-color: var(--bg);
+  color: var(--ink-inv);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 1rem;
+}
+
+select {
+  cursor: pointer;
+}
+
+/* Rótulo de um campo de texto ou seleção: texto em cima, controle embaixo. */
+.field-option {
+  display: grid;
+  gap: 4px;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+/* Rótulo de caixa de seleção: linha única clicável, com alvo de toque de 44px. */
+.check-option {
   display: flex;
   align-items: center;
-  justify-content: center;
-  margin-bottom: 12px;
-  font-weight: 700;
-  font-size: 1.15rem;
-  text-align: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 32rem;
+  min-height: 44px;
+  padding: 8px 14px;
+  background-color: var(--bg);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: var(--radius-sm);
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.check-option:hover {
+  border-color: var(--accent);
+}
+
+/* Área de feedback aria-live e visual: aviso flutuante, sem ocupar espaço no fluxo */
+.feedback-banner {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  max-width: min(92vw, 640px);
+  margin-bottom: 0px;
+  padding: 10px 22px;
+  font-weight: 700;
+  font-size: 1.05rem;
+  text-align: center;
+  color: var(--ink-inv);
+  background-color: rgba(15, 18, 38, 0.94);
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
   transition: opacity 0.25s ease;
 }
 
+.feedback-banner:empty {
+  display: none;
+}
+
 .feedback-banner.feedback-soft {
-  color: var(--soft);
+  color: var(--soft-ink);
+  border-color: var(--soft);
 }
 
 .feedback-banner.feedback-ok {
   color: var(--ok);
+  border-color: var(--ok);
 }
 
-/* Tabuleiro e Grade */
+/* Tabuleiro e Grade: a grade é dimensionada por --cols e --card-w (js/core/layout.js) */
 .board-container {
   flex: 1;
   display: flex;
   justify-content: center;
   align-items: center;
+  min-height: 0;
 }
 
 .board-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
-  width: 100%;
-  max-width: 900px;
-  margin: 0 auto;
-}
-
-@media (max-width: 768px) {
-  .board-grid {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 12px;
-  }
-}
-
-@media (max-width: 480px) {
-  .board-grid {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-  }
-  .hud {
-    padding: 10px;
-  }
-  .hud-stats {
-    gap: 12px;
-  }
+  grid-template-columns: repeat(var(--cols, 4), var(--card-w, 200px));
+  gap: var(--gap, 14px);
+  justify-content: center;
+  align-content: center;
 }
 
 /* Carta */
@@ -340,7 +455,7 @@
   min-height: 44px;
   background: rgba(15, 18, 38, 0.85);
   border: 2px solid var(--accent);
-  color: var(--accent);
+  color: var(--accent-ink);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -361,7 +476,7 @@
   height: 18px;
 }
 
-/* Placeholder de Vídeo Ausente (RF-16) */
+/* Placeholder de Vídeo Ausente (RF-16): sempre sobre a moldura escura do vídeo */
 .video-placeholder {
   display: flex;
   flex-direction: column;
@@ -369,8 +484,8 @@
   justify-content: center;
   width: 100%;
   height: 100%;
-  background: #F1F5F9;
-  color: #334155;
+  background: rgba(15, 18, 38, 0.88);
+  color: var(--ink-inv);
   padding: 8px;
   text-align: center;
 }
@@ -392,8 +507,8 @@
   font-size: 0.65rem;
   font-weight: 700;
   text-transform: uppercase;
-  background-color: #E2E8F0;
-  color: #475569;
+  background-color: rgba(255, 255, 255, 0.16);
+  color: var(--ink-inv);
   padding: 2px 8px;
   border-radius: 12px;
   letter-spacing: 0.5px;
@@ -462,7 +577,7 @@
 .modal-title {
   font-size: 1.8rem;
   font-weight: 800;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .modal-stats {
@@ -471,6 +586,12 @@
   border-radius: var(--radius-sm);
   margin: 20px 0;
   font-size: 1.1rem;
+}
+
+.modal-subtitle {
+  margin-top: 8px;
+  color: var(--soft-ink);
+  font-weight: 600;
 }
 
 .modal-actions {
@@ -530,17 +651,23 @@
 .participant-marker.marker-color-purple { --marker-color: #9333ea; }
 .participant-marker.marker-color-cyan { --marker-color: #0891b2; }
 
+/* Placar compacto: uma fileira de etiquetas dentro do HUD */
 .participant-scoreboard {
-  display: grid;
-  gap: 8px;
-  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }
 
 .participant-score-row {
-  padding: 8px 12px;
-  background: var(--surface-alt);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 12px;
+  background: var(--bg);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: var(--radius-sm);
+  border-radius: 999px;
 }
 
 .participant-score-row.is-active {
@@ -549,8 +676,8 @@
 }
 
 .participant-name { font-weight: 700; }
-.participant-score { margin-left: auto; font-weight: 800; }
-.participant-turn { color: var(--accent); font-weight: 800; }
+.participant-score { font-weight: 800; color: var(--accent-ink); font-variant-numeric: tabular-nums; }
+.participant-turn { color: var(--accent-ink); font-weight: 800; }
 
 .selection-screen {
   width: 100%;
@@ -569,7 +696,7 @@
 
 .selection-header h1 {
   margin-bottom: 8px;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: clamp(1.6rem, 4vw, 2.3rem);
 }
 
@@ -607,7 +734,7 @@
 
 .theme-option.is-selected,
 .level-option.is-selected {
-  border: 3px solid var(--accent);
+  border: 2px solid var(--accent);
   background: rgba(255, 200, 61, 0.1);
 }
 
@@ -650,7 +777,7 @@
 }
 
 .level-stars {
-  color: var(--accent);
+  color: var(--accent-ink);
   white-space: nowrap;
 }
 
@@ -773,6 +900,254 @@
     background-color: var(--theme-color, var(--accent));
   }
 }
+/* ==========================================================================
+   Menu inicial — capa do jogo com o nome em Libras e os modos de jogo
+   ========================================================================== */
+.menu-screen {
+  position: relative;
+  width: 100%;
+  border-radius: var(--radius);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background:
+    radial-gradient(circle at 12% 0%, rgba(255, 200, 61, 0.18), transparent 42%),
+    radial-gradient(circle at 88% 6%, rgba(107, 122, 255, 0.20), transparent 46%),
+    var(--surface-alt);
+  overflow: hidden;
+}
+
+.menu-screen-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(18px, 3vw, 32px);
+  padding: clamp(24px, 5vw, 48px) clamp(18px, 4vw, 44px);
+}
+
+/* Formas geométricas decorativas: a identidade visual do jogo */
+.menu-decor {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.menu-shape {
+  position: absolute;
+  background-color: rgba(255, 200, 61, 0.16);
+}
+
+.menu-shape.shape-circulo { border-radius: 50%; }
+.menu-shape.shape-losango { transform: rotate(45deg) scale(0.76); }
+.menu-shape.shape-triangulo { clip-path: polygon(50% 0%, 0% 100%, 100% 100%); }
+.menu-shape.shape-estrela { clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.menu-shape.shape-hexagono { clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%); }
+.menu-shape.shape-cruz { clip-path: polygon(35% 0%, 65% 0%, 65% 35%, 100% 35%, 100% 65%, 65% 65%, 65% 100%, 35% 100%, 35% 65%, 0% 65%, 0% 35%, 35% 35%); }
+
+.menu-shape:nth-child(1) { width: 120px; height: 120px; top: 6%; right: 5%; }
+.menu-shape:nth-child(2) { width: 70px; height: 70px; top: 38%; right: 14%; background-color: rgba(107, 122, 255, 0.22); }
+.menu-shape:nth-child(3) { width: 90px; height: 90px; bottom: 8%; left: 4%; background-color: rgba(107, 122, 255, 0.18); }
+.menu-shape:nth-child(4) { width: 54px; height: 54px; top: 12%; left: 8%; }
+
+.menu-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.menu-claquete {
+  width: 56px;
+  height: 56px;
+  opacity: 0.9;
+}
+
+.menu-kicker {
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--accent-ink);
+}
+
+.menu-title {
+  font-size: clamp(1.9rem, 5vw, 3rem);
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  color: var(--ink-inv);
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.45);
+}
+
+.menu-tagline {
+  max-width: 46ch;
+  font-size: 1.05rem;
+  color: var(--soft-ink);
+}
+
+/* Espaço reservado para o vídeo que traduz o nome do jogo em Libras */
+.menu-video {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.menu-video-frame {
+  width: min(420px, 100%);
+  height: 190px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #000000;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+.menu-video-frame .card-video-wrapper {
+  border-radius: 0;
+}
+
+.menu-video-frame .video-placeholder-word {
+  font-size: 1.2rem;
+}
+
+.menu-video-caption {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--soft-ink);
+}
+
+.menu-modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 14px;
+  width: 100%;
+  max-width: 900px;
+}
+
+.mode-card {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 132px;
+  padding: 18px;
+  text-align: left;
+  white-space: normal;
+  background-color: var(--bg);
+  border: 2px solid rgba(255, 255, 255, 0.2);
+}
+
+.mode-card:hover {
+  border-color: var(--accent);
+  background-color: rgba(255, 200, 61, 0.08);
+}
+
+.mode-card-icon {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.mode-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mode-card-title {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--accent-ink);
+}
+
+.mode-card-text {
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--ink-inv);
+  opacity: 0.85;
+}
+
+/* ==========================================================================
+   Slider de tempo por rodada (0 a 1min 30)
+   ========================================================================== */
+.slider-field {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  max-width: 32rem;
+}
+
+.slider-label {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--ink-inv);
+}
+
+.slider-readout {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--accent-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.time-slider {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  min-height: 44px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.time-slider::-webkit-slider-runnable-track {
+  height: 10px;
+  border-radius: 5px;
+  background: linear-gradient(
+    90deg,
+    var(--accent) 0%,
+    var(--accent) var(--slider-progress, 0%),
+    rgba(255, 255, 255, 0.2) var(--slider-progress, 0%)
+  );
+}
+
+.time-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  margin-top: -8px;
+  border-radius: 50%;
+  background-color: var(--accent);
+  border: 3px solid var(--bg);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+.time-slider::-moz-range-track {
+  height: 10px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.time-slider::-moz-range-progress {
+  height: 10px;
+  border-radius: 5px;
+  background-color: var(--accent);
+}
+
+.time-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background-color: var(--accent);
+  border: 3px solid var(--bg);
+}
+
 /* Configuração de tempo por rodada (tela de níveis) */
 .selection-settings {
   display: flex;
@@ -796,7 +1171,66 @@
 /* Anel regressivo do tempo por rodada (RF-22): sem som, sem piscar, preenchimento contínuo */
 .hud-timer {
   --timer-low: #FF8A3D;
-  min-width: 56px;
+  min-width: 92px;
+  transition: transform 0.2s ease;
+}
+
+/* Contagem parada entre pares: continua à vista, mas sem sinal de alerta. */
+.hud-timer.is-idle {
+  opacity: 0.55;
+}
+
+.hud-timer.is-idle .timer-ring-fg,
+.hud-timer.is-idle .timer-bar-fill {
+  stroke: var(--soft);
+  background-color: var(--soft);
+}
+
+/* Tempo esgotado: o cronômetro permanece visível para a pessoa retomar. */
+.hud-timer.is-expired {
+  opacity: 0.75;
+}
+
+.hud-timer.is-expired .timer-ring-fg,
+.hud-timer.is-expired .timer-bar-fill {
+  stroke: var(--timer-low);
+  background-color: var(--timer-low);
+}
+
+.hud-timer.is-expired .timer-count {
+  color: var(--timer-low);
+}
+
+/* Últimos segundos (RA-01: sem som, então o sinal é visual e tátil):
+   anel mais grosso e contagem maior, sem piscar (RF-22). */
+.hud-timer.is-warn {
+  transform: scale(1.04);
+}
+
+.hud-timer.is-low {
+  transform: scale(1.1);
+}
+
+.hud-timer.is-low .timer-ring-fg,
+.hud-timer.is-low .timer-bar-fill {
+  stroke-width: 7;
+}
+
+.hud-timer.is-low .timer-count {
+  font-size: 2.4rem;
+}
+
+.hud-timer.is-expired {
+  transform: scale(1.1);
+}
+
+.hud-timer.is-expired .timer-ring-fg,
+.hud-timer.is-expired .timer-bar-fill {
+  stroke-width: 7;
+}
+
+.hud-timer.is-expired .timer-count {
+  font-size: 2.4rem;
 }
 
 .timer-visual {
@@ -850,7 +1284,7 @@
 
 .timer-bar-fill {
   display: block;
-  width: 100%;
+  width: var(--timer-fill, 100%);
   height: 100%;
   background: var(--ok);
 }
@@ -877,7 +1311,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.hud-timer.is-warn .timer-count { color: var(--accent); }
+.hud-timer.is-warn .timer-count { color: var(--accent-ink); }
 .hud-timer.is-low .timer-count { color: var(--timer-low); }
 
 /* Pausa o anel enquanto o vídeo ampliado está aberto */
@@ -921,7 +1355,7 @@
   font-weight: 800;
   letter-spacing: 1px;
   text-align: center;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .video-modal-frame {

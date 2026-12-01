@@ -43,6 +43,15 @@ document.addEventListener('DOMContentLoaded', function() {
   let hudContainer = null;
   let boardEl = null;
   let modalRoot = null;
+  let boardColumns = 4;
+  let boardPreferredColumns = 4;
+  let layoutFrame = null;
+
+  // Reforço visual e tátil do tempo acabando (RA-01: nenhum som é emitido).
+  function vibrate(pattern) {
+    if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
+    try { navigator.vibrate(pattern); } catch (error) { /* vibração indisponível */ }
+  }
 
   function applySettings() {
     if (settings.contrast === 'alto') document.documentElement.setAttribute('data-contrast', 'alto');
@@ -61,7 +70,8 @@ document.addEventListener('DOMContentLoaded', function() {
   applySettings();
 
   function renderGameShell() {
-    if (appContainer.classList) appContainer.classList.remove('selection-screen');
+    if (appContainer.classList) appContainer.classList.remove('selection-screen', 'menu-screen');
+    if (appContainer.classList) appContainer.classList.add('game-screen');
     appContainer.innerHTML = `
       <div id="hud-container"></div>
       <main class="board-container">
@@ -72,6 +82,34 @@ document.addEventListener('DOMContentLoaded', function() {
     hudContainer = document.getElementById('hud-container');
     boardEl = document.getElementById('board');
     modalRoot = document.getElementById('modal-root');
+  }
+
+  // Dimensiona a grade para caber na área disponível, sem rolagem.
+  function updateBoardLayout() {
+    if (!boardEl || !activeGame || !window.DVC_LAYOUT) return;
+    const area = boardEl.parentElement;
+    if (!area || typeof area.getBoundingClientRect !== 'function') return;
+    const rect = area.getBoundingClientRect();
+    const layout = window.DVC_LAYOUT.chooseBoardLayout(
+      boardEl.children.length, rect.width, rect.height, boardPreferredColumns
+    );
+    if (!layout) return;
+
+    boardColumns = layout.cols;
+    boardEl.style.setProperty('--cols', String(layout.cols));
+    boardEl.style.setProperty('--card-w', layout.cardWidth.toFixed(2) + 'px');
+    boardEl.style.setProperty('--gap', layout.gap + 'px');
+  }
+
+  function scheduleBoardLayout() {
+    if (layoutFrame || typeof requestAnimationFrame !== 'function') {
+      updateBoardLayout();
+      return;
+    }
+    layoutFrame = requestAnimationFrame(function() {
+      layoutFrame = null;
+      updateBoardLayout();
+    });
   }
 
   function hudCall(method, argument) {
@@ -85,7 +123,7 @@ document.addEventListener('DOMContentLoaded', function() {
   function createRoundTimerForGame(game) {
     roundTimer = null;
     roundSeconds = 0;
-    if (!timerApi || !timerApi.isTimerActive(settings.timeLimit, currentMode)) return;
+    if (!timerApi || !timerApi.isTimerActive(settings.timeLimit)) return;
 
     roundSeconds = timerApi.normalizeTimeLimit(settings.timeLimit);
     const gameTimer = timerApi.createRoundTimer({
@@ -93,13 +131,18 @@ document.addEventListener('DOMContentLoaded', function() {
       clearTimeout: handle => clearTimeout(handle),
       onStart: seconds => hudCall('showTimer', seconds),
       onTick: remaining => hudCall('setTimerCount', remaining),
-      onMilestone: remaining => hudCall('setTimerLevel', remaining),
+      onMilestone: remaining => {
+        hudCall('setTimerLevel', remaining);
+        // Últimos segundos: sinal tátil, já que o jogo não emite som (RA-01).
+        if (remaining <= 5) vibrate([80, 60, 80]);
+      },
       onPause: () => hudCall('pauseTimer'),
       onResume: remaining => hudCall('resumeTimer', remaining),
       onStop: () => hudCall('hideTimer'),
       onExpire: () => {
         if (activeGame !== game || roundTimer !== gameTimer) return;
-        hudCall('hideTimer');
+        vibrate([160, 80, 160, 80, 240]);
+        hudCall('expireTimer');
         handleRoundExpire(game);
       }
     });
@@ -108,15 +151,25 @@ document.addEventListener('DOMContentLoaded', function() {
 
   function handleRoundExpire(game) {
     if (!game || activeGame !== game) return;
-    const unrevealed = typeof game.expirePending === 'function' ? game.expirePending() : null;
-    (unrevealed || []).forEach(card => {
+    hudCall('expireTimer');
+    clearMismatchTimer();
+
+    // O tempo é o prazo da partida inteira: quando acaba, a partida termina.
+    const summary = typeof game.timeUp === 'function' ? game.timeUp() : null;
+    const pending = (summary && summary.pending) || [];
+    pending.forEach(card => {
       const component = cardComponents.get(card.cardId);
       if (component) {
         component.setShake(false);
         component.flip(false);
       }
     });
-    if (hud) hud.setFeedback('Quase! Tente de novo.', 'soft', settings.revealDelay || 2500);
+
+    if (competitiveSession) {
+      finishCompetitiveGame(activeGame, competitiveSession, { timedOut: true });
+    } else {
+      finishTimedOutGame(activeGame, summary);
+    }
   }
 
 
@@ -170,7 +223,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   function showThemeSelection() {
     clearGameView();
-    if (appContainer.classList) appContainer.classList.remove('selection-screen');
+    if (appContainer.classList) appContainer.classList.remove('selection-screen', 'menu-screen');
     window.DVC_SCREENS.showThemeSelection(appContainer, {
       themes,
       concepts: window.DVC_CONCEITOS,
@@ -181,6 +234,7 @@ document.addEventListener('DOMContentLoaded', function() {
         currentTheme = themeId;
         if (store) settings = store.saveSettings({ conceptTheme: themeId });
       },
+      onBack: showModeSelection,
       onContinue: function(themeId) {
         if (availableThemes.some(theme => theme.id === themeId) && currentTheme !== themeId) {
           currentTheme = themeId;
@@ -198,7 +252,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   function showLevelSelection() {
     clearGameView();
-    if (appContainer.classList) appContainer.classList.remove('selection-screen');
+    if (appContainer.classList) appContainer.classList.remove('selection-screen', 'menu-screen');
     const theme = themes.find(item => item.id === currentTheme) || availableThemes[0];
     if (!theme) {
       showThemeSelection();
@@ -264,16 +318,40 @@ document.addEventListener('DOMContentLoaded', function() {
     }, 700);
   }
 
-  function finishCompetitiveGame(completedGame, completedSession) {
+  // Fim do tempo: a partida encerrou sem completar todos os pares (RF-22).
+  function finishTimedOutGame(completedGame, summary) {
+    clearVictoryTimer();
+    const completedSummary = {
+      matchedPairs: summary ? summary.matchedPairs : 0,
+      totalPairs: summary ? summary.totalPairs : 0,
+      attempts: summary ? summary.attempts : 0
+    };
+    victoryTimeout = setTimeout(function() {
+      victoryTimeout = null;
+      if (activeGame !== completedGame) return;
+      window.DVC_SCREENS.showTimeoutModal(modalRoot, {
+        matchedPairs: completedSummary.matchedPairs,
+        totalPairs: completedSummary.totalPairs,
+        attempts: completedSummary.attempts,
+        onPlayAgain: startNewGame,
+        onChangeLevel: showLevelSelection,
+        onChangeTheme: showThemeSelection
+      });
+    }, 700);
+  }
+
+  function finishCompetitiveGame(completedGame, completedSession, options) {
     clearVictoryTimer();
     const completedResult = completedSession.getResult();
     const completedParticipants = completedSession.getState().participants;
+    const timedOut = Boolean(options && options.timedOut);
     victoryTimeout = setTimeout(function() {
       victoryTimeout = null;
       if (activeGame !== completedGame || competitiveSession !== completedSession) return;
       window.DVC_SCREENS.showCompetitiveResultModal(modalRoot, {
         result: completedResult,
         participants: completedParticipants,
+        timedOut,
         onPlayAgain: startNewGame,
         onChooseMode: showModeSelection
       });
@@ -346,9 +424,9 @@ document.addEventListener('DOMContentLoaded', function() {
     const result = activeGame.flipCard(cardData.cardId);
     if (result.status === 'ignored') return;
 
-    if (roundTimer) {
-      if (result.status === 'flipped') roundTimer.start(roundSeconds);
-      else roundTimer.stop();
+    // O tempo é o prazo da partida inteira: começa na primeira virada e não reinicia.
+    if (roundTimer && !roundTimer.isRunning()) {
+      roundTimer.start(roundSeconds);
     }
 
     if (competitiveSession) competitiveSession.consumeSignal();
@@ -434,6 +512,7 @@ document.addEventListener('DOMContentLoaded', function() {
     setupKeyboardGridNavigation();
     const firstCard = boardEl.querySelector('.card');
     if (firstCard) firstCard.focus();
+    updateBoardLayout();
   }
 
   function startNewGame() {
@@ -469,11 +548,13 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     const levelConfig = window.DVC_DECK.CONFIG_NIVEIS[currentLevel];
+    boardPreferredColumns = (levelConfig && Number(levelConfig.colunas)) || 4;
     const hudOptions = {
       totalPairs: Math.floor(deck.length / 2),
       themeName: theme ? theme.nome : currentTheme,
       level: currentLevel,
       levelName: levelConfig ? levelConfig.nome : 'Conhecer',
+      timeLimit: timerApi ? timerApi.normalizeTimeLimit(settings.timeLimit) : 0,
       onHint: handleHint,
       onRestart: startNewGame,
       onChangeTheme: showThemeSelection,
@@ -541,10 +622,10 @@ document.addEventListener('DOMContentLoaded', function() {
   function setupKeyboardGridNavigation() {
     const cards = Array.from(boardEl.querySelectorAll('.card'));
     if (!cards.length) return;
+    const columns = boardColumns;
 
     cards.forEach((card, index) => {
       card.addEventListener('keydown', function(event) {
-        const columns = window.innerWidth <= 768 ? 3 : 4;
         let targetIndex = null;
 
         if (event.key === 'ArrowRight') {
@@ -567,4 +648,17 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   showModeSelection();
+
+  let resizeFrame = null;
+  window.addEventListener('resize', function() {
+    if (typeof requestAnimationFrame !== 'function') {
+      updateBoardLayout();
+      return;
+    }
+    if (resizeFrame) return;
+    resizeFrame = requestAnimationFrame(function() {
+      resizeFrame = null;
+      updateBoardLayout();
+    });
+  });
 });

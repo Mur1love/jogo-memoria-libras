@@ -61,27 +61,35 @@ function makeTimer() {
   return { timer, clock, log };
 }
 
-test('cronômetro só fica ativo em modo competitivo e com tempo ligado (Treino nunca)', () => {
+test('cronômetro fica ativo em qualquer modo quando há tempo ligado', () => {
   const { DVC_TIMER } = loadModules();
-  assert.equal(DVC_TIMER.isTimerActive(20, 'treino'), false);
-  assert.equal(DVC_TIMER.isTimerActive(30, undefined), false);
+  assert.equal(DVC_TIMER.isTimerActive(20, 'treino'), true);
+  assert.equal(DVC_TIMER.isTimerActive(30, undefined), true);
   assert.equal(DVC_TIMER.isTimerActive(0, 'duelo'), false);
   assert.equal(DVC_TIMER.isTimerActive(undefined, 'duelo'), false);
   assert.equal(DVC_TIMER.isTimerActive(20, 'duelo'), true);
   assert.equal(DVC_TIMER.isTimerActive(15, 'equipes'), true);
 });
 
-test('valores de tempo: desligado por padrão, ciclo 15/20/25/30 e inválidos viram desligado', () => {
+test('tempo por rodada: varia de 0 a 1min 30 em passos de 5s', () => {
   const { DVC_TIMER } = loadModules();
+  assert.equal(DVC_TIMER.TIME_LIMIT_MIN, 0);
+  assert.equal(DVC_TIMER.TIME_LIMIT_MAX, 90);
+  assert.equal(DVC_TIMER.TIME_LIMIT_STEP, 5);
+
+  assert.equal(DVC_TIMER.normalizeTimeLimit(0), 0);
+  assert.equal(DVC_TIMER.normalizeTimeLimit(45), 45);
+  assert.equal(DVC_TIMER.normalizeTimeLimit(90), 90);
+  assert.equal(DVC_TIMER.normalizeTimeLimit(120), 90, 'acima do máximo trava em 90s');
+  assert.equal(DVC_TIMER.normalizeTimeLimit(-10), 0);
+  assert.equal(DVC_TIMER.normalizeTimeLimit(17), 15, 'ajusta ao passo de 5s');
   assert.equal(DVC_TIMER.normalizeTimeLimit(undefined), 0);
-  assert.equal(DVC_TIMER.normalizeTimeLimit(17), 0);
-  assert.equal(DVC_TIMER.normalizeTimeLimit('25'), 25);
-  const cycle = [];
-  let value = 0;
-  for (let i = 0; i < 5; i++) { value = DVC_TIMER.nextTimeLimit(value); cycle.push(value); }
-  assert.deepEqual(cycle, [15, 20, 25, 30, 0]);
+  assert.equal(DVC_TIMER.normalizeTimeLimit('60'), 60);
+
   assert.equal(DVC_TIMER.formatTimeLimit(0), 'desligado');
-  assert.equal(DVC_TIMER.formatTimeLimit(20), '20s');
+  assert.equal(DVC_TIMER.formatTimeLimit(45), '45s');
+  assert.equal(DVC_TIMER.formatTimeLimit(60), '1min');
+  assert.equal(DVC_TIMER.formatTimeLimit(90), '1min 30s');
 });
 
 test('configuração de tempo persiste no localStorage (dvc.v1.settings)', () => {
@@ -111,11 +119,11 @@ test('expiração: dispara exatamente ao fim do tempo configurado', () => {
   assert.equal(timer.isRunning(), false);
 });
 
-test('virar uma terceira carta reinicia a contagem', () => {
+test('reiniciar a contagem reinicia o prazo do cronômetro', () => {
   const { timer, clock, log } = makeTimer();
   timer.start(15);
   clock.tick(10000);
-  timer.start(15); // novo par
+  timer.start(15);
   clock.tick(10000);
   assert.equal(log.expired, 0);
   clock.tick(5000);
@@ -154,26 +162,22 @@ test('marcos não disparam depois que o timer foi parado', () => {
   assert.deepEqual(log.milestones, [15]);
 });
 
-test('expirePending desvira a carta sozinha, sem contar tentativa', () => {
+test('timeUp encerra a rodada: desvia a carta virada sem contar tentativa', () => {
   const { DVC_GAME } = loadModules();
   const deck = Array.from({ length: 8 }, (_, i) => ({
     cardId: `c${i}`, conceitoId: `k${Math.floor(i / 2)}`
   }));
   const game = DVC_GAME.createSession({ deck });
 
-  assert.equal(game.expirePending(), null); // nada virado
   game.flipCard('c0');
-  const expired = game.expirePending();
-  assert.equal(expired.length, 1);
-  assert.equal(expired[0].cardId, 'c0');
+  const summary = game.timeUp();
+  assert.equal(summary.pending.length, 1);
+  assert.equal(summary.pending[0].cardId, 'c0');
   const state = game.getState();
+  assert.equal(state.status, 'finished');
   assert.equal(state.attempts, 0);
   assert.equal(state.flippedCards.length, 0);
-  assert.equal(game.flipCard('c0').status, 'flipped'); // pode virar de novo
-
-  game.flipCard('c2'); // par diferente: "quase"
-  assert.equal(game.getState().status, 'checking');
-  assert.equal(game.expirePending(), null); // não interfere no mismatch
+  assert.equal(game.flipCard('c0').status, 'ignored'); // a partida acabou
 });
 
 test('fonte do timer não usa áudio', () => {

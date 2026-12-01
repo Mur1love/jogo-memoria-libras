@@ -89,7 +89,13 @@ function loadMain(options = {}) {
   let levelOptions;
   let settingsOptions;
   let hudOptions;
+  let modeSelectionCalls = 0;
+  const vibrations = [];
   let victoryModalCount = 0;
+  let timeoutModalCount = 0;
+  let timeoutModalOptions = null;
+  let competitiveResultModalCount = 0;
+  let competitiveResultOptions = null;
   const hudCalls = [];
   const deckBuildCalls = [];
   const gameSessionOptions = [];
@@ -103,7 +109,7 @@ function loadMain(options = {}) {
     playbackRate: options.playbackRate,
     projectorMode: Boolean(options.projectorMode)
   };
-  const expireCalls = [];
+  const timeUpCalls = [];
   const flipResults = (options.flipResults || ['flipped']).slice();
   let cards = options.cards || [];
   let status = 'idle';
@@ -120,6 +126,8 @@ function loadMain(options = {}) {
 
   const window = {
     innerWidth: 1200,
+    listeners: {},
+    addEventListener(name, handler) { (this.listeners[name] ||= []).push(handler); },
     DVC_STORE: {
       getSettings: () => ({ ...storedSettings }),
       saveSettings: settings => {
@@ -176,7 +184,7 @@ function loadMain(options = {}) {
     },
     DVC_SCREENS: {
       getConceptsByTheme: (concepts, theme) => concepts.filter(concept => concept.tema === theme),
-      showModeSelection: (container, options) => { modeOptions = options; },
+      showModeSelection: (container, options) => { modeOptions = options; modeSelectionCalls++; },
       showModeSetup: (container, options) => { setupOptions = options; },
       showSettings: (container, options) => { settingsOptions = options; },
       showThemeSelection: (container, options) => { themeOptions = options; },
@@ -192,16 +200,26 @@ function loadMain(options = {}) {
           setTimerLevel: seconds => hudCalls.push(['level', seconds]),
           pauseTimer: () => hudCalls.push(['pause']),
           resumeTimer: () => hudCalls.push(['resume']),
+          expireTimer: () => hudCalls.push(['expire']),
           hideTimer: () => hudCalls.push(['hide'])
         };
       },
-      showVictoryModal: () => { victoryModalCount++; }
+      showVictoryModal: () => { victoryModalCount++; },
+      showTimeoutModal: (container, modalOptions) => {
+        timeoutModalCount++;
+        timeoutModalOptions = modalOptions;
+      },
+      showCompetitiveResultModal: (container, modalOptions) => {
+        competitiveResultModalCount++;
+        competitiveResultOptions = modalOptions;
+      }
     }
   };
 
   const sandbox = {
     document,
     window,
+    navigator: { vibrate: pattern => { vibrations.push(Array.from(pattern)); } },
     Date: { now: () => clock.now },
     setTimeout(callback, delay) {
       const id = ++nextTimerId;
@@ -220,7 +238,11 @@ function loadMain(options = {}) {
     const session = options.stubGame
       ? {
         getState: () => ({ status, attempts: 0, matchedPairs: 0, totalPairs: 4, cards }),
-        expirePending: () => { expireCalls.push(true); return [deck[0]]; },
+        timeUp: () => {
+          timeUpCalls.push(true);
+          status = 'finished';
+          return { pending: [deck[0]], matchedPairs: 0, attempts: 0, totalPairs: 4 };
+        },
         dismissMismatch: () => null,
         getHint: () => null,
         flipCard: () => {
@@ -286,7 +308,7 @@ function loadMain(options = {}) {
     closedModals,
     savedSettings,
     get flipCalls() { return flipCalls; },
-    get expireCalls() { return expireCalls; },
+    get timeUpCalls() { return timeUpCalls; },
     get boardCards() { return document.getElementById('board').children; },
     clickCard(index = 0) {
       const board = document.getElementById('board');
@@ -297,6 +319,9 @@ function loadMain(options = {}) {
     openSettings() { modeOptions.onOpenSettings(); },
     updateTimeLimit(seconds) { settingsOptions.onTimeLimitChange(seconds); },
     continueTheme(theme = 'computacao') { themeOptions.onContinue(theme); },
+    backToMenu() { themeOptions.onBack(); },
+    get modeSelectionCalls() { return modeSelectionCalls; },
+    get vibrations() { return vibrations; },
     startLevel(level = 1) { levelOptions.onStart(level); },
     advanceTime(milliseconds) { clock.now += milliseconds; },
     runPendingTimers() {
@@ -325,6 +350,10 @@ function loadMain(options = {}) {
     get settingsOptions() { return settingsOptions; },
     get hudCalls() { return hudCalls; },
     get victoryModalCount() { return victoryModalCount; },
+    get timeoutModalCount() { return timeoutModalCount; },
+    get timeoutModalOptions() { return timeoutModalOptions; },
+    get competitiveResultModalCount() { return competitiveResultModalCount; },
+    get competitiveResultOptions() { return competitiveResultOptions; },
     get deckBuildCalls() { return deckBuildCalls; },
     get gameSessionOptions() { return gameSessionOptions; },
     get levelProgressCalls() { return levelProgressCalls; }
@@ -367,14 +396,25 @@ test('Treino mantém tema e nível selecionados no deck, na sessão e no progres
   assert.ok(app.levelProgressCalls.some(([theme, level]) => theme === 'escola' && level === 3));
 });
 
-test('Treino nunca inicia cronômetro, mesmo com tempo configurado', () => {
+test('Treino também inicia o cronômetro configurado', () => {
   const app = loadMain({ timeLimit: 20 });
 
   app.beginGame('computacao', 1, 'treino');
   app.clickCard(0);
 
-  assert.deepEqual(app.hudCalls, []);
-  assert.deepEqual(app.timerDelays, []);
+  assert.ok(app.hudCalls.some(([action, seconds]) => action === 'show' && seconds === 20));
+  assert.ok(app.timerDelays.includes(20000));
+});
+
+test('voltar da tela de tema devolve ao menu inicial de modos', () => {
+  const app = loadMain();
+
+  app.beginGame('computacao', 1, 'treino');
+  const before = app.modeSelectionCalls;
+
+  app.backToMenu();
+
+  assert.equal(app.modeSelectionCalls, before + 1, 'Voltar precisa reabrir o menu inicial');
 });
 
 test('Duelo e Equipes iniciam cronômetro configurado somente ao aceitar a primeira carta', () => {
@@ -398,50 +438,98 @@ test('Duelo e Equipes iniciam cronômetro configurado somente ao aceitar a prime
     app.clickCard(1);
     if (mode === 'equipes') app.confirmSignal();
     app.clickCard(2);
-    assert.equal(app.hudCalls.filter(([action]) => action === 'show').length, 2, mode);
+    assert.equal(app.hudCalls.filter(([action]) => action === 'show').length, 1, `${mode}: o cronômetro só é exibido uma vez`);
     assert.ok(app.timerDelays.includes(20000), mode);
   }
 });
 
-test('Duelo e Equipes param o cronômetro após o resultado do segundo cartão', () => {
+test('a contagem da rodada não para nem reinicia a cada par', () => {
   for (const mode of ['duelo', 'equipes']) {
-    for (const secondCard of [1, 2]) {
-      const app = loadMain({ timeLimit: 15 });
-      app.beginGame('computacao', 1, mode);
-      if (mode === 'equipes') app.confirmSignal();
-      app.clickCard(0);
-      if (mode === 'equipes') app.confirmSignal();
-      app.clickCard(secondCard);
+    const app = loadMain({ timeLimit: 15 });
+    app.beginGame('computacao', 1, mode);
+    if (mode === 'equipes') app.confirmSignal();
+    app.clickCard(0);
+    if (mode === 'equipes') app.confirmSignal();
+    app.clickCard(1);
+    if (mode === 'equipes') app.confirmSignal();
 
-      assert.ok(app.hudCalls.some(([action]) => action === 'hide'), `${mode}, carta ${secondCard}`);
-      assert.ok(!app.timerDelays.includes(15000), `${mode}, carta ${secondCard}`);
-    }
+    assert.ok(!app.hudCalls.some(([action]) => action === 'stop'), `${mode}: a contagem não pode parar entre os pares`);
+    assert.ok(!app.hudCalls.some(([action]) => action === 'hide'), `${mode}: o cronômetro não pode sumir entre os pares`);
+    assert.equal(app.timerDelays.filter(delay => delay === 15000).length, 1, `${mode}: a contagem não pode reiniciar`);
+
+    app.clickCard(2);
+    assert.equal(app.hudCalls.filter(([action]) => action === 'show').length, 1, `${mode}: o cronômetro não pode ser exibido de novo`);
+    assert.equal(app.timerDelays.filter(delay => delay === 15000).length, 1, `${mode}: só pode existir um prazo agendado`);
   }
 });
 
-test('expiração desvira só a primeira carta sem tentativa, pontuação ou troca de turno', () => {
+test('o fim do tempo avisa de forma tátil, já que o jogo não emite som', () => {
   const app = loadMain({ timeLimit: 15 });
-  app.beginGame('computacao', 1, 'equipes');
-  app.confirmSignal();
+  app.beginGame('computacao', 1, 'treino');
+  app.clickCard(0);
+  assert.deepEqual(app.vibrations, [], 'nada deve vibrar antes dos últimos segundos');
+
+  app.runTimerWithDelay(10000); // marco de 5s restantes
+  assert.deepEqual(app.vibrations, [[80, 60, 80]], 'o marco de 5s precisa vibrar');
+
+  app.runTimerWithDelay(5000); // marco de 10s restantes
+  assert.deepEqual(app.vibrations, [[80, 60, 80]], 'o marco de 10s não vibra');
+
+  app.runTimerWithDelay(15000); // expira
+  assert.deepEqual(app.vibrations.at(-1), [160, 80, 160, 80, 240], 'o fim do tempo precisa de um padrão mais forte');
+});
+
+test('os marcos de 15s e 10s não vibram: só os últimos segundos', () => {
+  const app = loadMain({ timeLimit: 20 });
+  app.beginGame('computacao', 1, 'duelo');
+  app.clickCard(0);
+
+  app.runTimerWithDelay(5000); // marco de 15s
+  assert.deepEqual(app.vibrations, []);
+  app.runTimerWithDelay(5000); // marco de 10s
+  assert.deepEqual(app.vibrations, []);
+});
+
+test('o fim do tempo encerra a partida e mostra os pares encontrados', () => {
+  const app = loadMain({ timeLimit: 15 });
+  app.beginGame('computacao', 1, 'treino');
   app.clickCard(0);
 
   app.runTimerWithDelay(15000);
+  app.runPendingTimers();
 
   const gameState = app.gameSession.getState();
-  const modeState = app.modeSession.getState();
-  assert.equal(gameState.attempts, 0);
-  assert.equal(gameState.matchedPairs, 0);
-  assert.equal(gameState.flippedCards.length, 0);
-  assert.equal(modeState.activeIndex, 0);
-  assert.deepEqual(modeState.participants.map(participant => participant.score), [0, 0]);
-  assert.equal(app.modeSession.canFlip(), false, 'a timed-out flip must not satisfy the next signal gate');
+  assert.equal(gameState.status, 'finished', 'a partida precisa terminar quando o tempo acaba');
+  assert.equal(gameState.flippedCards.length, 0, 'a carta virada precisa voltar para baixo');
+  assert.equal(gameState.attempts, 0, 'a virada não conta tentativa');
+  assert.ok(app.hudCalls.some(([action]) => action === 'expire'));
+  assert.equal(app.timeoutModalCount, 1, 'precisa aparecer o resultado do fim do tempo');
+  assert.equal(app.timeoutModalOptions.matchedPairs, 0);
+  assert.equal(app.timeoutModalOptions.totalPairs, 4);
+  assert.equal(app.timeoutModalOptions.attempts, 0);
+});
+
+test('depois do fim do tempo a partida não aceita mais cartas', () => {
+  const app = loadMain({ timeLimit: 15 });
+  app.beginGame('computacao', 1, 'treino');
+  app.clickCard(0);
+  app.runTimerWithDelay(15000);
+
   app.clickCard(1);
-  assert.equal(app.gameSession.getState().flippedCards.length, 0, 'another card still needs a fresh signal');
-  app.confirmSignal();
-  app.clickCard(1);
-  assert.equal(app.gameSession.getState().flippedCards.length, 1);
-  assert.ok(app.hudCalls.some(([action]) => action === 'hide'));
-  assert.ok(app.hudCalls.some(([action, message]) => action === 'feedback' && message === 'Quase! Tente de novo.'));
+  assert.equal(app.gameSession.getState().flippedCards.length, 0, 'nenhuma carta pode ser virada depois do tempo acabar');
+});
+
+test('no fim do tempo o modo competitivo mostra o placar final', () => {
+  const app = loadMain({ timeLimit: 15 });
+  app.beginGame('computacao', 1, 'duelo');
+  app.clickCard(0);
+
+  app.runTimerWithDelay(15000);
+  app.runPendingTimers();
+
+  assert.equal(app.competitiveResultModalCount, 1);
+  assert.equal(app.competitiveResultOptions.timedOut, true);
+  assert.equal(app.victoryModalCount, 0, 'o modal de vitória não é usado no fim do tempo');
 });
 
 test('Configurações ativam o cronômetro persistido para a próxima partida competitiva', () => {
@@ -576,12 +664,12 @@ test('Duelo: cronômetro pausa com o modal aberto e retoma ao fechar', () => {
   app.clickCard(0); // abre o modal
   assert.deepEqual(app.hudCalls.at(-1), ['pause']);
   assert.deepEqual(app.timerDelays, []); // nada agendado: o tempo está parado
-  assert.equal(app.expireCalls.length, 0);
+  assert.equal(app.timeUpCalls.length, 0, 'a partida não pode acabar com o vídeo aberto');
 
   app.closeModal();
   assert.deepEqual(app.hudCalls.at(-1), ['resume']);
   assert.ok(app.timerDelays.length > 0);
-  assert.equal(app.expireCalls.length, 0);
+  assert.equal(app.timeUpCalls.length, 0, 'a partida não pode acabar com o vídeo aberto');
 });
 
 test('"Quase": o desvirar automático espera o modal fechar e depois recomeça', () => {

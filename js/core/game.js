@@ -140,16 +140,22 @@
       return dismissed;
     }
 
-    // Tempo da rodada esgotado com uma carta virada: desvira, sem contar tentativa (RF-22).
-    function expirePending() {
-      if (status !== 'idle' || flippedCards.length !== 1) {
+    // Tempo da rodada esgotado: encerra a partida e desvia as cartas ainda abertas (RF-22).
+    function timeUp() {
+      if (status === 'finished') {
         return null;
       }
-      const entry = flippedCards[0];
-      entry.isFlipped = false;
+      const pending = flippedCards.map(entry => entry.data);
+      flippedCards.forEach(entry => { entry.isFlipped = false; });
       flippedCards = [];
+      status = 'finished';
       notify();
-      return [entry.data];
+      return {
+        pending,
+        matchedPairs,
+        attempts,
+        totalPairs
+      };
     }
 
     function getHint() {
@@ -174,7 +180,7 @@
     return {
       flipCard,
       dismissMismatch,
-      expirePending,
+      timeUp,
       getHint,
       getState
     };

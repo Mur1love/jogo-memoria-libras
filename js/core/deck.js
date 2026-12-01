@@ -3,11 +3,11 @@
  */
 (function() {
   const CONFIG_NIVEIS = {
-    1: { nome: 'Conhecer', pares: 6, faces: ['sinal', 'imagem'], palavras: [true, true] },
-    2: { nome: 'Reconhecer', pares: 8, faces: ['sinal', 'imagem'], palavras: [false, true] },
-    3: { nome: 'Visualizar', pares: 8, faces: ['sinal', 'imagem'], palavras: [false, false] },
-    4: { nome: 'Definir', pares: 8, faces: ['sinal', 'definicao'], palavras: [false, false] },
-    5: { nome: 'Trio', pares: 5, faces: ['sinal', 'palavra', 'imagem'], palavras: [false, true, false] }
+    1: { nome: 'Conhecer', pares: 6, colunas: 4, faces: ['sinal', 'imagem'], palavras: [true, true] },
+    2: { nome: 'Reconhecer', pares: 8, colunas: 4, faces: ['sinal', 'imagem'], palavras: [false, true] },
+    3: { nome: 'Visualizar', pares: 8, colunas: 4, faces: ['sinal', 'imagem'], palavras: [false, false] },
+    4: { nome: 'Definir', pares: 8, colunas: 4, faces: ['sinal', 'definicao'], palavras: [false, false] },
+    5: { nome: 'Trio', pares: 5, colunas: 5, faces: ['sinal', 'palavra', 'imagem'], palavras: [false, true, false] }
   };
 
   function buildLevel(levelNumber, conceptos, rng, tema) {

@@ -30,6 +30,14 @@ function declarationValue(source, property, unit = 'px') {
 class FakeClassList {
   constructor() { this.values = new Set(); }
   add(...values) { values.forEach(value => this.values.add(value)); }
+  remove(...values) { values.forEach(value => this.values.delete(value)); }
+  contains(value) { return this.values.has(value); }
+  toggle(value, force) {
+    const shouldAdd = force === undefined ? !this.values.has(value) : Boolean(force);
+    if (shouldAdd) this.values.add(value);
+    else this.values.delete(value);
+    return shouldAdd;
+  }
 }
 
 class FakeElement {
@@ -40,6 +48,7 @@ class FakeElement {
     this.attributes = {};
     this.listeners = {};
     this.classList = new FakeClassList();
+    this.style = { setProperty() {}, removeProperty() {} };
     this.textContent = '';
     this.value = '';
     this.checked = false;
