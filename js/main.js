@@ -20,6 +20,7 @@ document.addEventListener('DOMContentLoaded', function() {
     : (availableThemes[0] ? availableThemes[0].id : 'computacao');
   let currentLevel = 1;
   let currentMode = null;
+  let boardResizeObserver = null;
   let competitiveConfig = null;
   if (store && settings.conceptTheme !== currentTheme) {
     settings = store.saveSettings({ conceptTheme: currentTheme });
@@ -82,6 +83,13 @@ document.addEventListener('DOMContentLoaded', function() {
     hudContainer = document.getElementById('hud-container');
     boardEl = document.getElementById('board');
     modalRoot = document.getElementById('modal-root');
+    // O placar de equipes/duelo muda a altura do cabeçalho depois da primeira
+    // medição: refaz a grade sempre que a área do tabuleiro muda de tamanho.
+    if (typeof ResizeObserver === 'function' && boardEl.parentElement) {
+      if (boardResizeObserver) boardResizeObserver.disconnect();
+      boardResizeObserver = new ResizeObserver(scheduleBoardLayout);
+      boardResizeObserver.observe(boardEl.parentElement);
+    }
   }
 
   // Dimensiona a grade para caber na área disponível, sem rolagem.
