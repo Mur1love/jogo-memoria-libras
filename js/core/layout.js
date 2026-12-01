@@ -41,8 +41,8 @@
       return { cols, rows: Math.ceil(cardCount / cols), cardWidth: MIN_CARD, gap, compact: true };
     }
 
-    // Duelo/equipes: o vídeo do intérprete precisa ser bem visível, então vale a
-    // grade que gera a maior carta, mesmo que fuja da grade preferida do nível.
+    // Com preferLargest (usado em todos os modos), vale a grade que gera a maior
+    // carta, mesmo que fuja da grade preferida do nível: o vídeo precisa ser grande.
     return (!preferLargest && options.find(option => option.preferred)) ||
       options.reduce(function(best, option) {
         if (!best) return option;

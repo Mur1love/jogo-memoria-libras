@@ -102,7 +102,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const rect = area.getBoundingClientRect();
     const layout = window.DVC_LAYOUT.chooseBoardLayout(
       boardEl.children.length, rect.width, rect.height, boardPreferredColumns,
-      currentMode === 'duelo' || currentMode === 'equipes'
+      true
     );
     if (!layout) return;
 

@@ -1693,3 +1693,58 @@ select {
   .app-container { max-width: 1680px; }
   .menu-screen .menu-video-frame { width: 360px; }
 }
+
+/* ==========================================================================
+   Computador (largura >= 900px e altura >= 560px): o menu cabe inteiro na
+   janela, sem rolagem, e o tamanho dos elementos acompanha a ALTURA da tela
+   ========================================================================== */
+@media (min-width: 900px) and (min-height: 560px) {
+  .app-container:has(.menu-screen-inner) { padding: 12px 24px; }
+  .menu-screen { min-height: calc(100dvh - 24px); display: flex; }
+  .menu-screen-inner {
+    flex: 1;
+    justify-content: space-between;
+    gap: clamp(6px, 1.4vh, 22px);
+    padding: clamp(10px, 1.8vh, 28px) 48px clamp(14px, 2.4vh, 32px);
+  }
+  .menu-topbar .menu-top-button { min-height: clamp(40px, 5.4vh, 52px); }
+  .menu-screen .menu-title { font-size: clamp(2.2rem, 6.6vh, 4rem); line-height: 1.05; }
+  .menu-screen .menu-tagline { font-size: clamp(1rem, 2.6vh, 1.35rem); }
+  .menu-hero { gap: clamp(4px, 1vh, 12px); }
+  .menu-screen .menu-video-frame { width: clamp(120px, 26vh, 400px); }
+  .menu-screen .mode-card { min-height: 0; padding: clamp(16px, 2.4vh, 28px) 22px clamp(10px, 1.6vh, 18px); }
+  .menu-screen .mode-card-text { font-size: clamp(0.95rem, 2.2vh, 1.15rem); }
+  .menu-screen .mode-card-title { font-size: clamp(1.25rem, 3vh, 1.7rem); }
+  .menu-start { min-height: clamp(52px, 7vh, 72px); }
+}
+
+/* Seleção de tema/nível e demais telas: a tela inteira cabe na janela */
+@media (min-width: 900px) and (min-height: 560px) {
+  .app-container:has(.selection-screen) {
+    padding: clamp(8px, 1.6vh, 20px) clamp(16px, 3vw, 40px);
+  }
+  .selection-screen {
+    max-width: 1400px;
+    padding: clamp(10px, 2vh, 28px) clamp(20px, 3vw, 44px);
+  }
+  .selection-header h1 { font-size: clamp(1.6rem, 4.4vh, 2.4rem); }
+  .dictionary-panel { margin-top: clamp(10px, 2vh, 24px); padding: clamp(12px, 2vh, 24px); }
+  .dictionary-list { grid-template-columns: repeat(6, 1fr); gap: clamp(6px, 1.2vh, 12px); }
+  .dictionary-item { min-height: clamp(38px, 5.4vh, 56px); padding: 4px 14px; font-size: clamp(1rem, 2.5vh, 1.3rem); }
+  .selection-actions { margin-top: clamp(10px, 2vh, 24px); }
+}
+
+@media (min-width: 900px) and (min-height: 560px) {
+  section.selection-screen .selection-settings {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: nowrap;
+    gap: 12px 28px;
+    margin-top: clamp(8px, 1.6vh, 18px);
+  }
+  section.selection-screen .selection-settings .slider-field { flex-direction: row; width: auto; max-width: none; gap: 14px; }
+  section.selection-screen .selection-settings .time-slider { width: clamp(180px, 22vw, 320px); }
+  section.selection-screen .selection-settings .selection-note { flex: 0 1 52ch; max-width: 52ch; margin: 0; text-align: left; font-size: 0.9rem; }
+}
