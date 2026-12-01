@@ -195,7 +195,7 @@
     if (selectedThemeButton) selectedThemeButton.button.focus();
   }
 
-  const TIME_LIMIT_NOTE = 'Tempo por rodada: é o prazo da partida inteira — começa ao virar a primeira carta '
+  const TIME_LIMIT_NOTE = 'Tempo por rodada: é o prazo da partida inteira. Começa ao virar a primeira carta '
     + 'e vale para todos os modos. Em "desligado" a partida não tem limite de tempo.';
 
   // Slider de tempo por rodada: 0 (desligado) a 1min 30, em passos de 5s.
