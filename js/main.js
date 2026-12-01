@@ -422,7 +422,14 @@ document.addEventListener('DOMContentLoaded', function() {
   function onCardClick(cardData) {
     if (!activeGame) return;
     if (isOpenSignCard(cardData) && openSignModal(cardData)) return;
-    if (competitiveSession && !competitiveSession.canFlip()) return;
+    if (competitiveSession && !competitiveSession.canFlip()) {
+      // Equipes: a carta só vira depois que a equipe confirma o sinal.
+      if (hud) hud.setFeedback('Primeiro a equipe sinaliza. Depois clique em "Sinalizamos ✔" e escolha a carta.', 'soft', 3500);
+      const signalButton = typeof document.querySelector === 'function'
+        ? document.querySelector('[data-action="confirm-signal"]') : null;
+      if (signalButton && typeof signalButton.focus === 'function') signalButton.focus();
+      return;
+    }
 
     const stateBefore = activeGame.getState();
     if (stateBefore.status === 'checking') {
