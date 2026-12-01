@@ -76,3 +76,9 @@ test('entradas inválidas não quebram a escolha da grade', () => {
   assert.equal(chooseBoardLayout(16, 1334, 0, 4), null);
   assert.equal(chooseBoardLayout(undefined, 1334, 600), null);
 });
+
+test('telas de menu e seleção removem o bloqueio de rolagem da partida (game-screen)', () => {
+  const src = fs.readFileSync('js/ui/screens.js', 'utf8');
+  const fn = src.slice(src.indexOf('function applyScreenClass'), src.indexOf('function element('));
+  assert.ok(fn.includes("'game-screen'"), 'applyScreenClass precisa tirar a classe game-screen ao voltar para o menu');
+});

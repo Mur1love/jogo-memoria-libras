@@ -357,7 +357,7 @@
   // Cada tela assume a classes do seu próprio formato no container da aplicação.
   function applyScreenClass(container, className) {
     if (!container || !container.classList) return;
-    container.classList.remove('selection-screen', 'menu-screen');
+    container.classList.remove('selection-screen', 'menu-screen', 'game-screen');
     if (className) container.classList.add(className);
   }
 
