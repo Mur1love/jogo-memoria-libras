@@ -785,9 +785,9 @@
   const MENU_VIDEO_SRC = 'assets/videos/nome-do-jogo.mp4';
 
   const MODE_CARDS = [
-    { id: 'treino', icon: '🎯', titulo: 'Treino', texto: 'Pratique sozinho, com até 2 dicas por partida e sem placar.' },
-    { id: 'duelo', icon: '⚔️', titulo: 'Duelo', texto: 'Dois jogadores se revezam para combinar mais pares.' },
-    { id: 'equipes', icon: '👥', titulo: 'Equipes', texto: 'Até seis equipes jogam juntas na tela do projetor.' }
+    { id: 'treino', icon: '🎯', tag: 'Individual', titulo: 'Treino', chip: 'Sem placar', texto: 'Pratique sozinho, com até 2 dicas por partida e sem placar.' },
+    { id: 'duelo', icon: '⚔️', tag: '2 jogadores', titulo: 'Duelo', chip: 'Desafie um amigo', texto: 'Dois jogadores se revezam para combinar mais pares.' },
+    { id: 'equipes', icon: '👥', tag: 'Sala de aula', titulo: 'Equipes', chip: 'Cooperativo', texto: 'Até seis equipes jogam juntas na tela do projetor.' }
   ];
 
   function showModeSelection(container, options) {
@@ -805,11 +805,22 @@
     });
     screen.appendChild(decor);
 
+    // Canto superior direito: acesso às configurações, como no desenho do menu
+    const topbar = element('div', undefined, { class: 'menu-topbar' });
+    const settingsTop = element('button', '⚙ Configurações', {
+      type: 'button', class: 'btn-action menu-top-button', 'data-action': 'settings'
+    });
+    settingsTop.addEventListener('click', options.onOpenSettings || function() {});
+    topbar.appendChild(settingsTop);
+    screen.appendChild(topbar);
+
     const hero = element('header', undefined, { class: 'menu-hero' });
-    hero.appendChild(element('img', undefined, {
+    const kicker = element('p', undefined, { class: 'menu-kicker' });
+    kicker.appendChild(element('img', undefined, {
       class: 'menu-claquete', src: 'assets/ui/claquete.svg', alt: '', 'aria-hidden': 'true'
     }));
-    hero.appendChild(element('p', 'Dicionário Vivo', { class: 'menu-kicker' }));
+    kicker.appendChild(element('span', 'Dicionário Vivo'));
+    hero.appendChild(kicker);
     hero.appendChild(element('h1', 'Jogo da Memória em Libras', {
       id: 'menu-title', class: 'menu-title'
     }));
@@ -830,6 +841,11 @@
       frame.appendChild(videoComponent.element);
       videoComponent.play();
     }
+    ['?', '?', '✦', '✦'].forEach(function(mark, index) {
+      figure.appendChild(element('span', mark, {
+        class: 'menu-spark menu-spark-' + (index + 1), 'aria-hidden': 'true'
+      }));
+    });
     figure.appendChild(frame);
     figure.appendChild(element('figcaption', 'O nome do jogo em Libras', {
       class: 'menu-video-caption'
@@ -840,13 +856,15 @@
     const modes = element('div', undefined, { class: 'menu-modes', role: 'list' });
     MODE_CARDS.forEach(function(mode) {
       const button = element('button', undefined, {
-        type: 'button', class: 'btn-action mode-card', 'data-mode': mode.id
+        type: 'button', class: 'btn-action mode-card mode-card-' + mode.id, 'data-mode': mode.id
       });
-      button.appendChild(element('span', mode.icon, { class: 'mode-card-icon', 'aria-hidden': 'true' }));
-      const body = element('span', undefined, { class: 'mode-card-body' });
-      body.appendChild(element('span', mode.titulo, { class: 'mode-card-title' }));
-      body.appendChild(element('span', mode.texto, { class: 'mode-card-text' }));
-      button.appendChild(body);
+      button.appendChild(element('span', mode.tag, { class: 'mode-card-tag' }));
+      const head = element('span', undefined, { class: 'mode-card-head' });
+      head.appendChild(element('span', mode.icon, { class: 'mode-card-icon', 'aria-hidden': 'true' }));
+      head.appendChild(element('span', mode.titulo, { class: 'mode-card-title' }));
+      button.appendChild(head);
+      button.appendChild(element('span', mode.texto, { class: 'mode-card-text' }));
+      button.appendChild(element('span', mode.chip, { class: 'mode-card-chip' }));
       button.addEventListener('click', function() {
         (options.onSelectMode || function() {})(mode.id);
       });
@@ -854,13 +872,15 @@
     });
     screen.appendChild(modes);
 
-    const actions = actionContainer();
-    const settingsButton = element('button', 'Configurações', {
-      type: 'button', class: 'btn-action btn-ghost', 'data-action': 'settings'
+    const startButton = element('button', '▶ INICIAR PARTIDA', {
+      type: 'button', class: 'btn-action menu-start', 'data-action': 'start-training'
     });
-    settingsButton.addEventListener('click', options.onOpenSettings || function() {});
-    actions.appendChild(settingsButton);
-    screen.appendChild(actions);
+    startButton.addEventListener('click', function() {
+      (options.onSelectMode || function() {})('treino');
+    });
+    const startActions = actionContainer();
+    startActions.appendChild(startButton);
+    screen.appendChild(startActions);
 
     container.appendChild(screen);
     const firstModeButton = screen.querySelector('button[data-mode]');

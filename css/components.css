@@ -1465,3 +1465,166 @@ select {
   opacity: 0.55;
   cursor: not-allowed;
 }
+
+/* ==========================================================================
+   Menu inicial — visual de capa (cartas coloridas por modo, moldura dourada)
+   O menu mantém sempre a paleta escura, em qualquer tema, para o contraste.
+   ========================================================================== */
+.menu-screen {
+  --menu-text: #FFFFFF;
+  --menu-muted: #C9D1FF;
+  background:
+    radial-gradient(circle at 15% 0%, rgba(107, 122, 255, 0.28), transparent 45%),
+    radial-gradient(circle at 90% 10%, rgba(0, 200, 255, 0.14), transparent 45%),
+    linear-gradient(180deg, #1A1F45 0%, #0F1226 100%);
+  color: var(--menu-text);
+}
+
+.menu-topbar {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+  position: relative;
+  z-index: 2;
+}
+
+.menu-top-button {
+  min-height: 44px;
+  padding: 8px 18px;
+  font-weight: 800;
+  color: #3B2400;
+  background: linear-gradient(180deg, #FFD65C, #F5A524);
+  border: 2px solid #FFE08A;
+  border-radius: 12px;
+  box-shadow: 0 3px 0 #B87400, 0 6px 14px rgba(0, 0, 0, 0.35);
+}
+
+.menu-screen .menu-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  font-size: 0.8rem;
+  color: #FFD65C;
+  background: rgba(255, 200, 61, 0.12);
+  border: 1px solid rgba(255, 200, 61, 0.55);
+  border-radius: 999px;
+}
+
+.menu-screen .menu-claquete { width: 20px; height: 20px; }
+
+.menu-screen .menu-title {
+  color: #5CF0FF;
+  text-shadow: 0 0 22px rgba(0, 220, 255, 0.55), 0 3px 0 rgba(0, 60, 90, 0.6);
+}
+
+.menu-screen .menu-tagline,
+.menu-screen .menu-video-caption { color: var(--menu-muted); }
+
+.menu-screen .menu-video { position: relative; }
+
+.menu-screen .menu-video-frame {
+  width: min(300px, 80vw);
+  height: auto;
+  aspect-ratio: 1 / 1;
+  padding: 8px;
+  background: linear-gradient(145deg, #FFE08A, #C98A10);
+  border: 4px solid #F5B82E;
+  border-radius: 20px;
+  box-shadow: 0 0 0 3px rgba(255, 224, 138, 0.35), 0 14px 34px rgba(0, 0, 0, 0.55);
+}
+
+.menu-screen .menu-video-frame .card-video-wrapper {
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.menu-spark {
+  position: absolute;
+  font-weight: 800;
+  pointer-events: none;
+}
+
+.menu-spark-1 { top: 0; left: calc(50% - 190px); font-size: 2rem; color: #8B93C9; }
+.menu-spark-2 { top: 4px; right: calc(50% - 190px); font-size: 2.4rem; color: #8B93C9; }
+.menu-spark-3 { top: 60px; left: calc(50% - 215px); font-size: 1.6rem; color: #FFD65C; }
+.menu-spark-4 { bottom: 40px; right: calc(50% - 215px); font-size: 1.4rem; color: #5CF0FF; }
+
+@media (max-width: 640px) {
+  .menu-spark { display: none; }
+}
+
+.menu-screen .menu-modes { max-width: 960px; gap: 18px; padding-top: 10px; }
+
+.menu-screen .mode-card {
+  position: relative;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 150px;
+  padding: 22px 18px 14px;
+  color: var(--menu-text);
+  border: 2px solid var(--mode-edge);
+  border-radius: 16px;
+  background: linear-gradient(180deg, var(--mode-top), var(--mode-bottom));
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+
+.menu-screen .mode-card:hover,
+.menu-screen .mode-card:focus-visible {
+  transform: translateY(-3px);
+  border-color: #FFFFFF;
+  background: linear-gradient(180deg, var(--mode-top), var(--mode-bottom));
+}
+
+.mode-card-treino  { --mode-top: #14583A; --mode-bottom: #0D3A27; --mode-edge: #2FBF71; --mode-chip: #A8F0C8; }
+.mode-card-duelo   { --mode-top: #6B2A20; --mode-bottom: #44190F; --mode-edge: #E8603C; --mode-chip: #FFC2A8; }
+.mode-card-equipes { --mode-top: #40297A; --mode-bottom: #281753; --mode-edge: #8B5CF6; --mode-chip: #D4C2FF; }
+
+.mode-card-tag {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 12px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #FFFFFF;
+  background: var(--mode-edge);
+  border-radius: 999px;
+}
+
+.mode-card-head { display: flex; align-items: center; gap: 12px; }
+.mode-card-icon { font-size: 2.2rem; }
+.menu-screen .mode-card-title { font-size: 1.3rem; color: #FFFFFF; }
+.menu-screen .mode-card-text { font-size: 0.95rem; color: #EDEFFF; opacity: 1; }
+
+.mode-card-chip {
+  margin-top: auto;
+  padding: 3px 12px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--mode-chip);
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--mode-edge);
+  border-radius: 999px;
+}
+
+.menu-start {
+  min-width: min(320px, 90%);
+  min-height: 56px;
+  font-size: 1.2rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #04301A;
+  background: linear-gradient(180deg, #5CF0A0, #2FC773);
+  border: 2px solid #8CF5B8;
+  border-radius: 14px;
+  box-shadow: 0 5px 0 #0C6E36, 0 10px 22px rgba(0, 0, 0, 0.4);
+}
+
+.menu-start:hover { filter: brightness(1.08); }
+.menu-start:active { transform: translateY(3px); box-shadow: 0 2px 0 #0C6E36; }
