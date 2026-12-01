@@ -20,11 +20,14 @@ document.addEventListener('DOMContentLoaded', function() {
     : (availableThemes[0] ? availableThemes[0].id : 'computacao');
   let currentLevel = 1;
   let currentMode = null;
+  let boardResizeObserver = null;
   let competitiveConfig = null;
   if (store && settings.conceptTheme !== currentTheme) {
     settings = store.saveSettings({ conceptTheme: currentTheme });
   }
 
+  const MAX_HINTS = 2;
+  let hintsLeft = MAX_HINTS;
   let activeGame = null;
   let competitiveSession = null;
   let cardComponents = new Map();
@@ -82,6 +85,13 @@ document.addEventListener('DOMContentLoaded', function() {
     hudContainer = document.getElementById('hud-container');
     boardEl = document.getElementById('board');
     modalRoot = document.getElementById('modal-root');
+    // O placar de equipes/duelo muda a altura do cabeçalho depois da primeira
+    // medição: refaz a grade sempre que a área do tabuleiro muda de tamanho.
+    if (typeof ResizeObserver === 'function' && boardEl.parentElement) {
+      if (boardResizeObserver) boardResizeObserver.disconnect();
+      boardResizeObserver = new ResizeObserver(scheduleBoardLayout);
+      boardResizeObserver.observe(boardEl.parentElement);
+    }
   }
 
   // Dimensiona a grade para caber na área disponível, sem rolagem.
@@ -91,7 +101,8 @@ document.addEventListener('DOMContentLoaded', function() {
     if (!area || typeof area.getBoundingClientRect !== 'function') return;
     const rect = area.getBoundingClientRect();
     const layout = window.DVC_LAYOUT.chooseBoardLayout(
-      boardEl.children.length, rect.width, rect.height, boardPreferredColumns
+      boardEl.children.length, rect.width, rect.height, boardPreferredColumns,
+      true
     );
     if (!layout) return;
 
@@ -413,7 +424,14 @@ document.addEventListener('DOMContentLoaded', function() {
   function onCardClick(cardData) {
     if (!activeGame) return;
     if (isOpenSignCard(cardData) && openSignModal(cardData)) return;
-    if (competitiveSession && !competitiveSession.canFlip()) return;
+    if (competitiveSession && !competitiveSession.canFlip()) {
+      // Equipes: a carta só vira depois que a equipe confirma o sinal.
+      if (hud) hud.setFeedback('Primeiro a equipe sinaliza. Depois clique em "Sinalizamos ✔" e escolha a carta.', 'soft', 3500);
+      const signalButton = typeof document.querySelector === 'function'
+        ? document.querySelector('[data-action="confirm-signal"]') : null;
+      if (signalButton && typeof signalButton.focus === 'function') signalButton.focus();
+      return;
+    }
 
     const stateBefore = activeGame.getState();
     if (stateBefore.status === 'checking') {
@@ -479,17 +497,20 @@ document.addEventListener('DOMContentLoaded', function() {
     if (!activeGame) return;
     const pair = activeGame.getHint();
     if (!pair) return;
+    if (hintsLeft <= 0) return;
     if (competitiveSession && !competitiveSession.consumeHint()) return;
+    hintsLeft -= 1;
 
     pair.forEach(card => {
       const component = cardComponents.get(card.cardId);
       if (component) component.setHint(true);
     });
-    if (competitiveSession && hud) {
-      const state = competitiveSession.getState();
-      hud.setHintDisabled(state.hintsRemaining === 0);
+    if (hud) {
+      hud.setHintsRemaining(hintsLeft);
+      const warning = hintsLeft === 1 ? ' Atenção: resta apenas 1 dica.'
+        : hintsLeft === 0 ? ' Suas dicas acabaram.' : '';
+      hud.setFeedback('Observe as cartas iluminadas!' + warning, 'soft', 2500);
     }
-    if (hud) hud.setFeedback('Observe as cartas iluminadas!', 'soft', 2000);
 
     const hintedGame = activeGame;
     const timeout = setTimeout(function() {
@@ -570,6 +591,8 @@ document.addEventListener('DOMContentLoaded', function() {
       };
     }
     hud = window.DVC_SCREENS.createHUD(hudContainer, hudOptions);
+    hintsLeft = MAX_HINTS;
+    if (hud) hud.setHintsRemaining(hintsLeft);
     createRoundTimerForGame(activeGame);
     renderDeck(deck);
   }

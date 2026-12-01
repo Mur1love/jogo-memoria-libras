@@ -14,7 +14,7 @@
 
   // A grade preferida do nível vem primeiro; se não couber, reduz as colunas
   // em vez de exigir rolagem. Entre as que cabem, vale a carta maior.
-  function chooseBoardLayout(cardCount, availableWidth, availableHeight, preferredColumns) {
+  function chooseBoardLayout(cardCount, availableWidth, availableHeight, preferredColumns, preferLargest) {
     cardCount = Math.max(0, Number(cardCount) || 0);
     availableWidth = Number(availableWidth) || 0;
     availableHeight = Number(availableHeight) || 0;
@@ -41,7 +41,9 @@
       return { cols, rows: Math.ceil(cardCount / cols), cardWidth: MIN_CARD, gap, compact: true };
     }
 
-    return options.find(option => option.preferred) ||
+    // Com preferLargest (usado em todos os modos), vale a grade que gera a maior
+    // carta, mesmo que fuja da grade preferida do nível: o vídeo precisa ser grande.
+    return (!preferLargest && options.find(option => option.preferred)) ||
       options.reduce(function(best, option) {
         if (!best) return option;
         if (option.cardWidth > best.cardWidth + 1e-9) return option;

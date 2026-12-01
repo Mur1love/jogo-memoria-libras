@@ -195,6 +195,7 @@ function loadMain(options = {}) {
           updateStats() {},
           setFeedback: message => hudCalls.push(['feedback', message]),
           setHintDisabled() {},
+          setHintsRemaining() {},
           showTimer: seconds => hudCalls.push(['show', seconds]),
           setTimerCount: seconds => hudCalls.push(['count', seconds]),
           setTimerLevel: seconds => hudCalls.push(['level', seconds]),
@@ -426,7 +427,9 @@ test('Duelo e Equipes iniciam cronômetro configurado somente ao aceitar a prime
     assert.deepEqual(app.timerDelays, [], mode);
     if (mode === 'equipes') {
       app.clickCard(0);
-      assert.deepEqual(app.hudCalls, [], 'bloqueio de sinal não inicia cronômetro');
+      assert.ok(app.hudCalls.every(([action]) => action === 'feedback'), 'bloqueio de sinal só avisa a equipe');
+      assert.deepEqual(app.timerDelays, [], 'bloqueio de sinal não inicia cronômetro');
+      app.hudCalls.length = 0;
       app.confirmSignal();
     }
     app.clickCard(0);

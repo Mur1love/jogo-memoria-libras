@@ -39,8 +39,13 @@
 
     const title = document.createElement('h2');
     title.id = 'dictionary-title';
-    title.textContent = `Dicionário — ${theme ? theme.nome : 'Tema'}`;
+    title.textContent = `Dicionário: ${theme ? theme.nome : 'Tema'}`;
     panel.appendChild(title);
+
+    const legend = document.createElement('p');
+    legend.className = 'dictionary-legend';
+    legend.textContent = 'Palavra em verde: você já aprendeu e reconheceu esse sinal em Libras.';
+    panel.appendChild(legend);
 
     const list = document.createElement('ul');
     list.className = 'dictionary-list';
@@ -49,10 +54,22 @@
 
     getConceptsByTheme(concepts, theme && theme.id).forEach(concept => {
       const item = document.createElement('li');
-      const status = mastered.includes(concept.id)
-        ? 'Dominado'
-        : discovered.includes(concept.id) ? 'Descoberto' : 'Ainda não descoberto';
-      item.textContent = `${concept.palavra} — ${status}`;
+      const learned = mastered.includes(concept.id) || discovered.includes(concept.id);
+      const state = learned
+        ? { key: 'aprendida', icon: '✓', label: 'Já aprendida' }
+        : { key: 'novo', icon: '', label: 'Ainda não aprendida' };
+      item.className = `dictionary-item is-${state.key}`;
+      const word = document.createElement('span');
+      word.className = 'dictionary-word';
+      word.textContent = concept.palavra;
+      const badge = document.createElement('span');
+      badge.className = 'dictionary-badge';
+      badge.setAttribute('aria-hidden', 'true');
+      badge.textContent = state.icon;
+      const hidden = document.createElement('span');
+      hidden.className = 'sr-only';
+      hidden.textContent = `, ${state.label}`;
+      item.append(word, badge, hidden);
       list.appendChild(item);
     });
 
@@ -178,7 +195,7 @@
     if (selectedThemeButton) selectedThemeButton.button.focus();
   }
 
-  const TIME_LIMIT_NOTE = 'Tempo por rodada: é o prazo da partida inteira — começa ao virar a primeira carta '
+  const TIME_LIMIT_NOTE = 'Tempo por rodada: é o prazo da partida inteira. Começa ao virar a primeira carta '
     + 'e vale para todos os modos. Em "desligado" a partida não tem limite de tempo.';
 
   // Slider de tempo por rodada: 0 (desligado) a 1min 30, em passos de 5s.
@@ -256,7 +273,7 @@
     const changeThemeButton = container.querySelector('#change-theme');
     const startButton = container.querySelector('#start-level');
     const levelButtons = [];
-    subtitle.textContent = `${theme.nome} — ${getConceptsByTheme(concepts, theme.id).length} conceitos`;
+    subtitle.textContent = `${theme.nome} · ${getConceptsByTheme(concepts, theme.id).length} conceitos`;
 
     function updateSelectedLevel(level, shouldNotify) {
       if (!level) return;
@@ -340,7 +357,7 @@
   // Cada tela assume a classes do seu próprio formato no container da aplicação.
   function applyScreenClass(container, className) {
     if (!container || !container.classList) return;
-    container.classList.remove('selection-screen', 'menu-screen');
+    container.classList.remove('selection-screen', 'menu-screen', 'game-screen');
     if (className) container.classList.add(className);
   }
 
@@ -417,7 +434,7 @@
     });
     const title = element('div', undefined, { class: 'hud-title' });
     title.appendChild(element('span', '🎬', { 'aria-hidden': 'true' }));
-    title.appendChild(element('span', 'Dicionário Vivo — ' + (options.themeName || 'Computação') + ' · Nível ' +
+    title.appendChild(element('span', 'Dicionário Vivo · ' + (options.themeName || 'Computação') + ' · Nível ' +
       (options.level || 1) + ': ' + (options.levelName || 'Conhecer')));
     header.appendChild(title);
 
@@ -477,7 +494,8 @@
     hintBtn.appendChild(element('img', undefined, {
       src: 'assets/ui/lampada.svg', alt: '', 'aria-hidden': 'true', class: 'btn-icon'
     }));
-    hintBtn.appendChild(element('span', 'Dica'));
+    const hintLabel = element('span', 'Dica');
+    hintBtn.appendChild(hintLabel);
     const restartBtn = element('button', 'Reiniciar', {
       type: 'button', class: 'btn-action', id: 'btn-restart', 'aria-label': 'Reiniciar partida'
     });
@@ -542,6 +560,17 @@
 
     function setHintDisabled(disabled) {
       hintBtn.disabled = disabled;
+    }
+
+    // Dicas limitadas: mostra quantas restam e avisa quando sobra só uma.
+    function setHintsRemaining(count) {
+      const left = Math.max(0, Number(count) || 0);
+      hintLabel.textContent = left === 1 ? 'Última dica' : 'Dica (' + left + ')';
+      hintBtn.setAttribute('aria-label', left === 0
+        ? 'Dicas esgotadas'
+        : 'Pedir dica de um par. ' + (left === 1 ? 'Resta apenas 1 dica' : 'Restam ' + left + ' dicas'));
+      hintBtn.classList.toggle('is-last-hint', left === 1);
+      hintBtn.disabled = left === 0;
     }
 
     function showTimer(seconds) {
@@ -637,6 +666,7 @@
       updateStats,
       setFeedback,
       setHintDisabled,
+      setHintsRemaining,
       updateModeState,
       showTimer,
       setTimerCount,
@@ -755,10 +785,64 @@
   const MENU_VIDEO_SRC = 'assets/videos/nome-do-jogo.mp4';
 
   const MODE_CARDS = [
-    { id: 'treino', icon: '🎯', titulo: 'Treino', texto: 'Pratique sozinho, com dicas ilimitadas e sem placar.' },
-    { id: 'duelo', icon: '⚔️', titulo: 'Duelo', texto: 'Dois jogadores se revezam para combinar mais pares.' },
-    { id: 'equipes', icon: '👥', titulo: 'Equipes', texto: 'Até seis equipes jogam juntas na tela do projetor.' }
+    { id: 'treino', icon: '🎯', tag: 'Individual', titulo: 'Treino', chip: 'Sem placar', texto: 'Pratique sozinho, com até 2 dicas por partida e sem placar.' },
+    { id: 'duelo', icon: '⚔️', tag: '2 jogadores', titulo: 'Duelo', chip: 'Desafie um amigo', texto: 'Dois jogadores se revezam para combinar mais pares.' },
+    { id: 'equipes', icon: '👥', tag: 'Sala de aula', titulo: 'Equipes', chip: 'Cooperativo', texto: 'Até seis equipes jogam juntas na tela do projetor.' }
   ];
+
+  const HELP_STEPS = [
+    'Escolha um modo: Treino (sozinho), Duelo (2 jogadores) ou Equipes (sala de aula).',
+    'Vire duas cartas por vez. Uma mostra o vídeo do sinal em Libras e a outra mostra a imagem e a palavra.',
+    'Se o sinal combina com a palavra, o par fica marcado e você continua. Se não combinar, tente de novo.',
+    'Encontre todos os pares para terminar a partida. Cada par ajuda a fixar um sinal novo.'
+  ];
+
+  const HELP_FAQ = [
+    { q: 'Como vejo o vídeo maior?', a: 'Clique na carta do sinal depois de virada: o vídeo abre ampliado, e você pode trocar a velocidade.' },
+    { q: 'Quantas dicas eu tenho?', a: 'Cada partida tem 2 dicas, em qualquer modo. O botão avisa quando sobra só uma.' },
+    { q: 'O que é o "Sinalizamos ✔" nas Equipes?', a: 'A equipe sinaliza a carta na frente da turma e confirma. Só depois a carta pode ser virada.' },
+    { q: 'Como funciona o tempo?', a: 'É opcional e fica em Configurações. O tempo vale para a partida inteira e começa ao virar a primeira carta.' },
+    { q: 'Posso mudar o tema das palavras?', a: 'Sim. Depois de escolher o modo, você escolhe o tema e o nível, e o dicionário mostra o que você já aprendeu.' }
+  ];
+
+  function showHelpModal(container) {
+    const previousFocus = typeof document !== 'undefined' ? document.activeElement : null;
+    const overlay = element('div', undefined, {
+      class: 'modal-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'help-title'
+    });
+    const content = element('div', undefined, { class: 'modal-content help-modal' });
+    content.appendChild(element('h2', 'Como jogar', { id: 'help-title', class: 'modal-title' }));
+
+    const steps = element('ol', undefined, { class: 'help-steps' });
+    HELP_STEPS.forEach(function(text) { steps.appendChild(element('li', text)); });
+    content.appendChild(steps);
+
+    content.appendChild(element('h3', 'Dúvidas', { class: 'help-subtitle' }));
+    const faq = element('dl', undefined, { class: 'help-faq' });
+    HELP_FAQ.forEach(function(item) {
+      faq.appendChild(element('dt', item.q));
+      faq.appendChild(element('dd', item.a));
+    });
+    content.appendChild(faq);
+
+    const close = element('button', 'Entendi', {
+      type: 'button', class: 'btn-action btn-primary', 'data-action': 'close-help'
+    });
+    function closeHelp() {
+      overlay.remove();
+      if (previousFocus && typeof previousFocus.focus === 'function') previousFocus.focus();
+    }
+    close.addEventListener('click', closeHelp);
+    overlay.addEventListener('keydown', function(event) {
+      if (event.key === 'Escape') closeHelp();
+    });
+    const actions = element('div', undefined, { class: 'modal-actions' });
+    actions.appendChild(close);
+    content.appendChild(actions);
+    overlay.appendChild(content);
+    container.appendChild(overlay);
+    close.focus();
+  }
 
   function showModeSelection(container, options) {
     options = options || {};
@@ -775,11 +859,31 @@
     });
     screen.appendChild(decor);
 
+    // Canto superior direito: acesso às configurações, como no desenho do menu
+    const topbar = element('div', undefined, { class: 'menu-topbar' });
+    const helpButton = element('button', undefined, {
+      type: 'button', class: 'btn-action menu-top-button', 'data-action': 'help'
+    });
+    helpButton.appendChild(element('span', '?', { class: 'menu-btn-icon menu-btn-icon-help', 'aria-hidden': 'true' }));
+    helpButton.appendChild(element('span', 'Como jogar / Dúvidas'));
+    helpButton.addEventListener('click', function() { showHelpModal(container); });
+    topbar.appendChild(helpButton);
+    const settingsTop = element('button', undefined, {
+      type: 'button', class: 'btn-action menu-top-button', 'data-action': 'settings'
+    });
+    settingsTop.appendChild(element('span', '⚙', { class: 'menu-btn-icon', 'aria-hidden': 'true' }));
+    settingsTop.appendChild(element('span', 'Configurações'));
+    settingsTop.addEventListener('click', options.onOpenSettings || function() {});
+    topbar.appendChild(settingsTop);
+    screen.appendChild(topbar);
+
     const hero = element('header', undefined, { class: 'menu-hero' });
-    hero.appendChild(element('img', undefined, {
+    const kicker = element('p', undefined, { class: 'menu-kicker' });
+    kicker.appendChild(element('img', undefined, {
       class: 'menu-claquete', src: 'assets/ui/claquete.svg', alt: '', 'aria-hidden': 'true'
     }));
-    hero.appendChild(element('p', 'Dicionário Vivo', { class: 'menu-kicker' }));
+    kicker.appendChild(element('span', 'Dicionário Vivo'));
+    hero.appendChild(kicker);
     hero.appendChild(element('h1', 'Jogo da Memória em Libras', {
       id: 'menu-title', class: 'menu-title'
     }));
@@ -800,6 +904,16 @@
       frame.appendChild(videoComponent.element);
       videoComponent.play();
     }
+    ['?', '?', '✦', '✦'].forEach(function(mark, index) {
+      figure.appendChild(element('span', mark, {
+        class: 'menu-spark menu-spark-' + (index + 1), 'aria-hidden': 'true'
+      }));
+    });
+    ['menu-bulb-1', 'menu-bulb-2'].forEach(function(name) {
+      figure.appendChild(element('img', undefined, {
+        class: 'menu-bulb ' + name, src: 'assets/ui/lampada.svg', alt: '', 'aria-hidden': 'true'
+      }));
+    });
     figure.appendChild(frame);
     figure.appendChild(element('figcaption', 'O nome do jogo em Libras', {
       class: 'menu-video-caption'
@@ -810,13 +924,15 @@
     const modes = element('div', undefined, { class: 'menu-modes', role: 'list' });
     MODE_CARDS.forEach(function(mode) {
       const button = element('button', undefined, {
-        type: 'button', class: 'btn-action mode-card', 'data-mode': mode.id
+        type: 'button', class: 'btn-action mode-card mode-card-' + mode.id, 'data-mode': mode.id
       });
-      button.appendChild(element('span', mode.icon, { class: 'mode-card-icon', 'aria-hidden': 'true' }));
-      const body = element('span', undefined, { class: 'mode-card-body' });
-      body.appendChild(element('span', mode.titulo, { class: 'mode-card-title' }));
-      body.appendChild(element('span', mode.texto, { class: 'mode-card-text' }));
-      button.appendChild(body);
+      button.appendChild(element('span', mode.tag, { class: 'mode-card-tag' }));
+      const head = element('span', undefined, { class: 'mode-card-head' });
+      head.appendChild(element('span', mode.icon, { class: 'mode-card-icon', 'aria-hidden': 'true' }));
+      head.appendChild(element('span', mode.titulo, { class: 'mode-card-title' }));
+      button.appendChild(head);
+      button.appendChild(element('span', mode.texto, { class: 'mode-card-text' }));
+      button.appendChild(element('span', mode.chip, { class: 'mode-card-chip' }));
       button.addEventListener('click', function() {
         (options.onSelectMode || function() {})(mode.id);
       });
@@ -824,13 +940,15 @@
     });
     screen.appendChild(modes);
 
-    const actions = actionContainer();
-    const settingsButton = element('button', 'Configurações', {
-      type: 'button', class: 'btn-action btn-ghost', 'data-action': 'settings'
+    const startButton = element('button', '▶ INICIAR PARTIDA', {
+      type: 'button', class: 'btn-action menu-start', 'data-action': 'start-training'
     });
-    settingsButton.addEventListener('click', options.onOpenSettings || function() {});
-    actions.appendChild(settingsButton);
-    screen.appendChild(actions);
+    startButton.addEventListener('click', function() {
+      (options.onSelectMode || function() {})('treino');
+    });
+    const startActions = actionContainer();
+    startActions.appendChild(startButton);
+    screen.appendChild(startActions);
 
     container.appendChild(screen);
     const firstModeButton = screen.querySelector('button[data-mode]');
