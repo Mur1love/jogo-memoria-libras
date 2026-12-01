@@ -861,14 +861,18 @@
 
     // Canto superior direito: acesso às configurações, como no desenho do menu
     const topbar = element('div', undefined, { class: 'menu-topbar' });
-    const helpButton = element('button', '? Como jogar / Dúvidas', {
+    const helpButton = element('button', undefined, {
       type: 'button', class: 'btn-action menu-top-button', 'data-action': 'help'
     });
+    helpButton.appendChild(element('span', '?', { class: 'menu-btn-icon menu-btn-icon-help', 'aria-hidden': 'true' }));
+    helpButton.appendChild(element('span', 'Como jogar / Dúvidas'));
     helpButton.addEventListener('click', function() { showHelpModal(container); });
     topbar.appendChild(helpButton);
-    const settingsTop = element('button', '⚙ Configurações', {
+    const settingsTop = element('button', undefined, {
       type: 'button', class: 'btn-action menu-top-button', 'data-action': 'settings'
     });
+    settingsTop.appendChild(element('span', '⚙', { class: 'menu-btn-icon', 'aria-hidden': 'true' }));
+    settingsTop.appendChild(element('span', 'Configurações'));
     settingsTop.addEventListener('click', options.onOpenSettings || function() {});
     topbar.appendChild(settingsTop);
     screen.appendChild(topbar);
